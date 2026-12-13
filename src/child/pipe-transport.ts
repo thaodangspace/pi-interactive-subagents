@@ -155,6 +155,8 @@ export class PipeClient {
           try {
             response = decodePipeResponse(line);
           } catch (error) {
+            // A fast child can broadcast settlement before acknowledging a follow-up.
+            try { decodePipeNotification(line); continue; } catch { /* invalid response */ }
             finish(error);
             return;
           }

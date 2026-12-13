@@ -28,8 +28,8 @@ export interface SpawnRequest {
   /** Explicit pre-approval for trusted project agents (no UI prompt). */
   allowTrustedProjectAgents?: boolean;
   /**
-   * Provider id. Omitted, `"herdr-core"`, or the pre-rebrand `"hc-local"`
-   * selects the built-in provider; a custom provider can claim a different id
+   * Omitted selects the session backend. Explicit "rex" or "herdr-core"
+   * ("hc-local" alias) must match it; a custom provider can claim a different id
    * without replacing the default.
    */
   backend?: string;

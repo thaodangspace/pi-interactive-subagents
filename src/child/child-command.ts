@@ -36,6 +36,7 @@ const CLEARED_CHILD_ENV = [
   // Canonical child markers plus every pre-rebrand marker a parent may still
   // export. hc merges per-terminal env over the core environment, so an
   // inherited value must be cleared explicitly rather than omitted.
+  "PI_INTERACTIVE_SUBAGENT_REX",
   "PI_INTERACTIVE_SUBAGENT_PIPE",
   "PI_INTERACTIVE_SUBAGENT_ALLOWED_COMMANDS",
   "PI_INTERACTIVE_SUBAGENT_PARENT_PID",
