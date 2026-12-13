@@ -196,7 +196,7 @@ export function registerSpawnTool(
       const requestedAgent = typeof params.agent === "string" ? params.agent : "";
       if (!session) {
         return errorResult(
-          "interactive-subagents is not ready. Run pi inside a herdr-core terminal and retry after /reload.",
+          "interactive-subagents is not ready. Run pi inside Rex or a herdr-core terminal and retry after /reload.",
           baseDetails({ agent: requestedAgent, cwd: ctx.cwd, durationMs: 0 }),
           "unavailable",
         );
@@ -358,7 +358,7 @@ export function registerSpawnTool(
         const turnStartedAtMs = Date.now();
         let spawned;
         try {
-          spawned = await spawnChild(runtime.backend, plan, { background });
+          spawned = await spawnChild(runtime.backend, plan, { background, provider: runtime.backend.id });
         } catch (error) {
           const normalized = toInteractiveSubagentError(error, "spawn_failed");
           return {
@@ -395,6 +395,7 @@ export function registerSpawnTool(
           createSubagentRecord(plan, spawned.terminal, {
             parentSessionId: runtime.parentSessionId,
             origin: "tool",
+            provider: runtime.backend.id,
             background,
             now: () => new Date(),
             turnStartedAtMs,

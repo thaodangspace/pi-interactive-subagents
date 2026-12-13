@@ -10,7 +10,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { TerminalBackend, TerminalSnapshot } from "../backend/terminal-backend.ts";
-import { canonicalProviderId } from "../intertool/provider-id.ts";
+import { canonicalProviderId, selectedLocalBackend } from "../intertool/provider-id.ts";
 import type { RunMetadata } from "../child/child-spawn.ts";
 import {
   type PersistedRunSummary,
@@ -22,7 +22,7 @@ import { coreStatusOf, type SubagentRecord, type TurnOutcome } from "./types.ts"
 export interface ReconcileOptions {
   registry: Registry;
   summaries: PersistedRunSummary[];
-  backend: Pick<TerminalBackend, "tryGet">;
+  backend: Pick<TerminalBackend, "tryGet" | "id" | "restore">;
   now?: () => Date;
 }
 
@@ -111,7 +111,10 @@ export async function reconcileRecord(
 
   let terminal: TerminalSnapshot | null = null;
   try {
-    terminal = await options.backend.tryGet(summary.terminal);
+    if (selectedLocalBackend(options.backend, summary)) {
+      options.backend.restore?.(record);
+      terminal = await options.backend.tryGet(summary.terminal);
+    }
   } catch {
     terminal = null;
   }

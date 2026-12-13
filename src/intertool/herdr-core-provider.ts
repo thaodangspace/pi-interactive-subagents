@@ -66,8 +66,8 @@ export class HerdrCoreProviderChild implements ProviderChild {
 }
 
 export class HerdrCoreProvider implements SubagentProvider {
-  readonly id = HERDR_CORE_PROVIDER_ID;
-  readonly description = "Interactive pi child in a local herdr-core terminal";
+  get id() { return this.#session.runtime.backend?.id ?? HERDR_CORE_PROVIDER_ID; }
+  get description() { return `Interactive pi child in a local ${this.id} terminal`; }
   readonly #session: ToolSession;
 
   constructor(session: ToolSession) {

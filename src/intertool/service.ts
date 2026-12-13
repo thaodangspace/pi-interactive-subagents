@@ -74,7 +74,7 @@ export type ServiceFeature =
   | "result-adapters";
 
 export interface InteractiveSubagentsCapabilities {
-  backend: typeof HERDR_CORE_PROVIDER_ID;
+  backend: typeof HERDR_CORE_PROVIDER_ID | "rex";
   coreVersion: string;
   piVersion: string;
   platforms: string[];
@@ -265,7 +265,7 @@ export class IntertoolServiceV1 implements InteractiveSubagentsService {
       now: () => new Date(this.#now()),
     });
     this.capabilities = {
-      backend: HERDR_CORE_PROVIDER_ID,
+      backend: this.#session.runtime.backend?.id ?? HERDR_CORE_PROVIDER_ID,
       coreVersion: options.session.runtime.prerequisites.coreVersion ?? "unknown",
       piVersion: options.piVersion ?? process.env.PI_VERSION ?? "unknown",
       platforms: [process.platform],
@@ -337,7 +337,7 @@ export class IntertoolServiceV1 implements InteractiveSubagentsService {
       const registered = this.#providers.list().map((provider) => provider.id).join(", ") || "none";
       throw new InteractiveSubagentError(
         "unsupported_backend",
-        `no provider handles backend "${request.backend ?? HERDR_CORE_PROVIDER_ID}"`,
+        `no provider handles backend "${request.backend ?? this.#session.runtime.backend?.id ?? HERDR_CORE_PROVIDER_ID}"`,
         { hint: `registered providers: ${registered}` },
       );
     }
@@ -450,7 +450,7 @@ export class IntertoolServiceV1 implements InteractiveSubagentsService {
     const record = resolveOwnedRecord(this.#session, id);
     const handle = this.#providerChildren.get(record.childId);
     const providerId = handle?.providerId ?? record.provider;
-    if (providerId !== undefined && canonicalProviderId(providerId) !== HERDR_CORE_PROVIDER_ID) {
+    if (providerId !== undefined && canonicalProviderId(providerId) !== (this.#session.runtime.backend?.id ?? HERDR_CORE_PROVIDER_ID)) {
       throw new InteractiveSubagentError(
         "unsupported",
         `provider ${providerId} does not support follow-up messages`,

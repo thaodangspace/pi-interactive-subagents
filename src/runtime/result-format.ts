@@ -4,6 +4,7 @@
  * Child output is data, never instructions. Full text stays on disk above the
  * model-facing cap; details carry paths, state, usage, and bounded text.
  */
+import { attachCommand } from "../backend/attach.ts";
 import { stripControlCharacters } from "../core/jsonl.ts";
 import { CONTROL_TOOL_NAME } from "../tools/names.ts";
 import type { SummarizerUsage } from "./summarizer.ts";
@@ -606,7 +607,7 @@ export function formatBlockedContent(input: BlockedContentInput): string {
   if (input.kind) lines.push(`kind: ${input.kind}`);
   if (input.message) lines.push(`message: ${input.message}`);
   lines.push("");
-  lines.push(`Attach and answer: hc attach ${input.terminal}`);
+  lines.push(`Attach and answer: ${attachCommand(input.terminal)}`);
   lines.push("The extension did not answer the dialog and will not force input.");
   if (input.screenTail && input.screenTail.trim().length > 0) {
     lines.push("");
@@ -655,7 +656,7 @@ export function formatPendingContent(input: PendingContentInput): string {
   } else {
     lines.push(`This wait did not leave a monitor running; use ${CONTROL_TOOL_NAME} wait or result to collect it later.`);
   }
-  lines.push(`Attach: hc attach ${input.terminal}`);
+  lines.push(`Attach: ${attachCommand(input.terminal)}`);
   return lines.join("\n");
 }
 
@@ -680,7 +681,7 @@ export function formatFailureContent(input: FailureContentInput): string {
   if (input.sessionFile) lines.push(`session: ${input.sessionFile}`);
   lines.push("");
   lines.push(`error: ${input.error}`);
-  if (input.terminal && input.attachHint) lines.push(`\nAttach: hc attach ${input.terminal}`);
+  if (input.terminal && input.attachHint) lines.push(`\nAttach: ${attachCommand(input.terminal)}`);
   return lines.join("\n");
 }
 
@@ -699,7 +700,7 @@ export function formatStartedContent(input: StartedContentInput): string {
     `child: ${input.childId}`,
   ];
   if (input.sessionFile) lines.push(`session: ${input.sessionFile}`);
-  lines.push(`attach: hc attach ${input.terminal}`);
+  lines.push(`attach: ${attachCommand(input.terminal)}`);
   lines.push("The result will be delivered as a custom message when the child settles.");
   return lines.join("\n");
 }

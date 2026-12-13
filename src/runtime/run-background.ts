@@ -140,7 +140,7 @@ export async function startBackgroundRun(
     const spawned = await spawnChild(runtime.backend, plan, {
       origin: request.origin,
       background: true,
-      provider: request.provider ?? HERDR_CORE_PROVIDER_ID,
+      provider: request.provider ?? runtime.backend.id ?? HERDR_CORE_PROVIDER_ID,
       ...(request.signal === undefined ? {} : { signal: request.signal }),
     });
 
@@ -151,7 +151,7 @@ export async function startBackgroundRun(
         background: true,
         now: () => new Date(),
         turnStartedAtMs,
-        provider: request.provider ?? HERDR_CORE_PROVIDER_ID,
+        provider: request.provider ?? runtime.backend.id ?? HERDR_CORE_PROVIDER_ID,
       }),
     );
 

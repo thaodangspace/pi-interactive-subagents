@@ -60,6 +60,9 @@ export async function hcAvailable(): Promise<boolean> {
 export const ORPHAN_MIN_AGE_MS = 30 * 60 * 1000;
 
 /** Roots this process still owns; never pruned. */
+// hc fixtures must never select the developer's ambient Rex session.
+delete process.env.REX_BLOCK;
+delete process.env.PI_INTERACTIVE_SUBAGENTS_BACKEND;
 const activeCores = new Set<{ root: string; env: NodeJS.ProcessEnv }>();
 let exitHookInstalled = false;
 

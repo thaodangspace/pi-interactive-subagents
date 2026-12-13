@@ -18,6 +18,7 @@ export type PrerequisiteReason =
   | "missing_env"
   | "core_unreachable"
   | "core_too_old"
+  | "rex_unavailable"
   | "missing_pi";
 
 export interface PrerequisitesResult {

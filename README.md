@@ -1,7 +1,7 @@
 # pi-interactive-subagents
 
 Delegate self-contained tasks from [Pi](https://pi.dev) to **interactive Pi subagents**.
-[Herdr Core (`hc`)](https://herdr.dev) is the built-in terminal backend.
+Built-in terminal backends: Rex and [Herdr Core (`hc`)](https://herdr.dev).
 
 The parent stays the orchestrator. Each child gets an isolated context window, a real
 terminal a human can attach to, and a normal pi session file that is the authoritative
@@ -23,10 +23,28 @@ module map and invariants.
 
 - Node.js >= 22
 - pi >= 1.5.0
-- herdr-core (`hc`) >= 0.1.16, tested against 0.1.21
-- a reachable core endpoint: run pi **inside** an `hc` terminal (`HC_TERMINAL_ID` and
+- Either local Rex CLI and server 1.0.1 (API 31), or herdr-core (`hc`) >= 0.1.16, tested against 0.1.21.
+- For hc, a reachable core endpoint: run pi **inside** an `hc` terminal (`HC_TERMINAL_ID` and
   `HC_TERMINAL_SOCKET` set), or point it at a core socket from outside
   (`herdrCore.socketPath` / `PI_INTERACTIVE_SUBAGENTS_SOCKET`, absolute)
+
+## Selecting a terminal backend
+
+Start Pi inside Rex to open one background tab per child without changing focus.
+The default `backend: "auto"` verifies `REX_BLOCK` and the local CLI/server before
+registering tools. Without a Rex pane it uses hc as before. If validation fails,
+Pi warns and tries hc **before launch only**. Rex does not require hc.
+
+Set `"backend": "rex"` or `"backend": "herdr-core"` in `interactive-subagents.json`
+to pin the session (no fallback), or use `PI_INTERACTIVE_SUBAGENTS_BACKEND`.
+Reload Pi after changes. Check `/interactive-subagents config` for the effective backend.
+Use the Rex tab or `/interactive-subagents attach <id>` for human takeover. Do not
+move child panes between tabs. After an uncertain launch, inspect Rex before retrying.
+Rex inherits the server environment with selected Pi overrides, not a copy of
+the parent's secrets. Configure provider credentials through Pi's credential store.
+
+See [Rex backend contract](docs/rex-backend.md). Run the disposable-session test
+with `TEST_REX=1 node --test test/integration/rex.test.ts` on a local Rex server.
 
 ## Install
 

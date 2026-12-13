@@ -1,5 +1,5 @@
 /**
- * pi-interactive-subagents — delegate tasks to interactive pi subagents in herdr-core terminals.
+ * pi-interactive-subagents — delegate tasks to interactive pi subagents in Rex or herdr-core terminals.
  *
  * `index.ts` is wiring only. Business logic lives in `src/`.
  */
