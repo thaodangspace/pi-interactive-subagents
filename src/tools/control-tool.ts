@@ -4,6 +4,8 @@
  * Milestone 3 adds `send` over the private child pipe. Screen output remains
  * lossy and is never treated as the result.
  */
+import { selectedLocalBackend } from "../intertool/provider-id.ts";
+import { attachCommand } from "../backend/attach.ts";
 import path from "node:path";
 
 import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -556,7 +558,7 @@ async function attachAction(
   record: SubagentRecord,
 ): Promise<AgentToolResult<SubagentResultDetails>> {
   const content = [
-    `hc attach ${record.terminal}`,
+    `${attachCommand(record.terminal)}`,
     "",
     `agent: ${record.agent}`,
     `state: ${record.state} (${record.coreStatus})`,
@@ -791,6 +793,13 @@ export function registerControlTool(
         return errorResult(`no subagent matches "${id}"`, "not_found", unknownDetails());
       }
 
+      if (!selectedLocalBackend(session.runtime.backend, record)) {
+        if (params.action === "result" || params.action === "wait") {
+          const stored = await storedResult(session, record, params.verbosity as ResultVerbosity | undefined);
+          if (stored) return stored.result;
+        }
+        return errorResult("Original terminal backend unavailable", "unavailable", detailsFor(record, { code: "unavailable" }));
+      }
       switch (params.action) {
         case "wait":
           return waitAction(session, record, params, signal);

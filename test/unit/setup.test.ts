@@ -35,6 +35,10 @@ function createContext(cwd: string): MockContext {
   };
 }
 
+// This file exercises hc setup, even when the test runner is inside Rex.
+delete process.env.REX_BLOCK;
+delete process.env.PI_INTERACTIVE_SUBAGENTS_BACKEND;
+
 test("outside hc, session_start registers no tools and shows setup guidance", async () => {
   const root = await mkdtemp(path.join("/tmp", "hc-setup-"));
   const savedTerminalId = process.env.HC_TERMINAL_ID;

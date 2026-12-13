@@ -73,6 +73,7 @@ export interface HerdrCoreConnectionConfig {
 export interface InteractiveSubagentsConfig {
   maxConcurrency: number;
   maxDepth: number;
+  backend: "auto" | "rex" | "herdr-core";
   defaultMode: DefaultMode;
   startupTimeoutMs: number;
   waitTimeoutMs: number;
@@ -101,6 +102,7 @@ export interface InteractiveSubagentsConfig {
 export const DEFAULT_CONFIG: Readonly<InteractiveSubagentsConfig> = Object.freeze({
   maxConcurrency: 4,
   maxDepth: 1,
+  backend: "auto",
   defaultMode: "sync",
   startupTimeoutMs: 60_000,
   waitTimeoutMs: 600_000,
@@ -416,6 +418,7 @@ export function validateConfig(raw: unknown, source: ConfigSource): ValidationRe
   boolean("parallelWrites");
   boolean("sweepFinishedTerminals");
   boolean("wakeOnSettle");
+  enumeration("backend", ["auto", "rex", "herdr-core"]);
   enumeration("defaultMode", DEFAULT_MODES);
   enumeration("notify", NOTIFY_MODES);
   enumeration("agentScope", AGENT_SCOPES);
@@ -540,6 +543,11 @@ export function envOverrides(env: NodeJS.ProcessEnv): ValidationResult {
     }
   }
 
+  const backend = env.PI_INTERACTIVE_SUBAGENTS_BACKEND;
+  if (backend !== undefined) {
+    if (backend === "auto" || backend === "rex" || backend === "herdr-core") value.backend = backend;
+    else warnings.push({ source: "env", field: "backend", message: "expected auto, rex or herdr-core" });
+  }
   const scope = envValue(env, "PI_INTERACTIVE_SUBAGENTS_AGENT_SCOPE", "PI_HC_SUBAGENTS_AGENT_SCOPE");
   if (scope !== undefined && scope !== "") {
     if ((AGENT_SCOPES as readonly string[]).includes(scope)) value.agentScope = scope as AgentScope;

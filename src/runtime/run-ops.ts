@@ -4,6 +4,7 @@
  * These return plain data (`SubagentResult`), not tool results, so external
  * consumers do not depend on pi's tool formatting.
  */
+import { selectedLocalBackend } from "../intertool/provider-id.ts";
 import path from "node:path";
 
 import { updateRunMetadataFile } from "../child/child-spawn.ts";
@@ -190,6 +191,7 @@ export async function waitForRecord(
   if (isSettledRecord(record)) {
     const stored = await storedResult(session, record);
     if (stored) return stored;
+    if (!selectedLocalBackend(session.runtime.backend, record)) return toSubagentResult(record);
     const terminal = await session.runtime.backend.tryGet(record.terminal);
     if (!terminal) {
       return {
@@ -201,6 +203,7 @@ export async function waitForRecord(
     return toSubagentResult(record, await collectResultForRecord(session, record, terminal, true));
   }
 
+  if (!selectedLocalBackend(session.runtime.backend, record)) throw new InteractiveSubagentError("unavailable", "Original terminal backend unavailable");
   const terminal = await session.runtime.backend.tryGet(record.terminal);
   if (!terminal) {
     return {
@@ -289,6 +292,7 @@ export async function cancelRecord(
   record: SubagentRecord,
   options: CancelRecordOptions = {},
 ): Promise<{ record: SubagentRecord; killed: boolean }> {
+  if (!selectedLocalBackend(session.runtime.backend, record)) throw new InteractiveSubagentError("unavailable", "Original terminal backend unavailable");
   const kill = options.force === true || session.runtime.config.killOnAbort;
   let killed = false;
   if (options.force === true) {

@@ -9,6 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { ThinkingLevel } from "../agents/agents.ts";
+import { RexBackend, probeRex, rexCommand } from "../backend/rex.ts";
+import { resolvePiInvocation } from "../child/pi-invocation.ts";
 import { prepareHerdrCore } from "../backend/herdr-core.ts";
 import type { PrerequisitesResult } from "../backend/herdr-prerequisites.ts";
 import type { TerminalBackend } from "../backend/terminal-backend.ts";
@@ -92,6 +94,30 @@ export function modelRef(model: { provider?: unknown; id?: unknown } | null | un
   return provider.length > 0 ? `${provider}/${id}` : id;
 }
 
+export async function selectBackend(config: InteractiveSubagentsConfig, env: NodeJS.ProcessEnv, parentSessionId: string, warnings: ConfigWarning[], run = rexCommand(env)) {
+  const child = (env.PI_INTERACTIVE_SUBAGENT ?? env.PI_HC_SUBAGENT) === "1";
+  if (!child && (config.backend === "rex" || (config.backend === "auto" && env.REX_BLOCK))) {
+    const pi = resolvePiInvocation({ env });
+    try {
+      const context = await probeRex(run, env.REX_BLOCK);
+      const prerequisites: PrerequisitesResult = {
+        available: pi.ok, reason: pi.ok ? "ok" : "missing_pi", message: pi.ok ? "Rex ready" : "Cannot resolve pi",
+        pi, parentSessionId, parentTerminalId: context.block, coreVersion: "1.0.1", minimumVersion: "1.0.1", missingEnv: [],
+      };
+      return { backend: new RexBackend(run, context, parentSessionId), prerequisites };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Rex validation failed";
+      if (config.backend === "rex") {
+        const prerequisites: PrerequisitesResult = { available: false, reason: "rex_unavailable", message,
+          pi, parentSessionId, parentTerminalId: null, coreVersion: null, minimumVersion: "1.0.1", missingEnv: [] };
+        return { backend: new RexBackend(run, { block: "", session: "", instance: "" }, parentSessionId), prerequisites };
+      }
+      warnings.push({ source: "env", field: "backend", message: message + "; trying herdr-core" });
+    }
+  }
+  return prepareHerdrCore({ env, ...config.herdrCore, parentSessionId });
+}
+
 export async function createRuntime(options: CreateRuntimeOptions): Promise<ExtensionRuntime> {
   const env = options.env ?? process.env;
   const agentDir = options.agentDir ?? resolveAgentDir(env);
@@ -101,11 +127,7 @@ export async function createRuntime(options: CreateRuntimeOptions): Promise<Exte
     env,
     agentDir,
   });
-  const { backend, prerequisites } = await prepareHerdrCore({
-    env,
-    ...loaded.config.herdrCore,
-    parentSessionId: options.parentSessionId,
-  });
+  const { backend, prerequisites } = await selectBackend(loaded.config, env, options.parentSessionId, loaded.warnings);
   const mode: RuntimeMode =
     prerequisites.reason === "child_mode" ? "child" : prerequisites.available ? "ready" : "setup";
 
@@ -141,9 +163,11 @@ export function runtimeDiagnostics(runtime: ExtensionRuntime): string {
     `agents.user: ${runtime.agentDirs.user}`,
     `agents.project: ${runtime.agentDirs.project ?? "(none)"}`,
     `agents.package: ${runtime.agentDirs.package}`,
-    `herdrCore.version: ${runtime.prerequisites.coreVersion ?? "unknown"}`,
-    `herdrCore.socket: ${runtime.terminalEndpoint ?? "(none)"}`,
-    `herdrCore.parent: ${runtime.parentTerminalId ?? "(none: parentless children)"}`,
+    `backend: ${runtime.backend.id ?? "herdr-core"}`,
+    ...runtime.configWarnings.filter(w => w.field === "backend").map(w => w.message),
+    `${runtime.backend.id ?? "herdrCore"}.version: ${runtime.prerequisites.coreVersion ?? "unknown"}`,
+    ...(runtime.backend.id === "rex" ? [] : [`herdrCore.socket: ${runtime.terminalEndpoint ?? "(none)"}`]),
+    `${runtime.backend.id ?? "herdrCore"}.parent: ${runtime.parentTerminalId ?? "(none: parentless children)"}`,
     `mode: ${runtime.mode}`,
   ];
   return dirs.join("\n");

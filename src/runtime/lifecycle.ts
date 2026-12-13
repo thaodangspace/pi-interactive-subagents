@@ -6,6 +6,7 @@
  * `sweepFinishedTerminals` also removes the killed terminals on shutdown, so a
  * session that ends does not leave `finished` terminals behind forever.
  */
+import { selectedLocalBackend } from "../intertool/provider-id.ts";
 import path from "node:path";
 
 import { updateRunMetadataFile } from "../child/child-spawn.ts";
@@ -25,7 +26,7 @@ export async function shutdownOwnedChildren(session: ToolSession): Promise<Shutd
 
   await Promise.all(
     records.map(async (record) => {
-      if (!record.terminal) return;
+      if (!record.terminal || !selectedLocalBackend(session.runtime.backend, record)) return;
       try {
         await session.runtime.backend.kill(record.terminal);
         killed.push(record.terminal);

@@ -5,7 +5,7 @@ Repository guide for coding agents working on `pi-interactive-subagents`.
 ## What this package is
 
 A pi extension that delegates self-contained tasks to interactive pi subagents running in
-herdr-core (`hc`) terminals. The parent is an orchestrator; the child owns a real
+Rex or herdr-core (`hc`) terminals. The parent is an orchestrator; the child owns a real
 terminal, an isolated context, and an authoritative pi session JSONL. The extension never
 scrapes the screen for a final answer and never answers permission dialogs.
 
@@ -35,7 +35,7 @@ them at the developer's default core.
 | `index.ts` | Wiring only: session lifecycle, runtime creation, service installation, tool registration. |
 | `child.ts` | Optional child entry loaded with `-e`: private pipe server, session label, no `interactive_subagent` or `interactive_subagent_control` tools. |
 | `src/core/**` | hc JSON-RPC client, decoders, stable error codes, JSONL framing. No pi imports. |
-| `src/backend/**` | Internal terminal port and built-in herdr-core adapter: readiness, launch flags, terminal I/O, and child-side terminal observations. |
+| `src/backend/**` | Internal terminal port and built-in Rex and herdr-core adapters: readiness, launch flags, terminal I/O, and child-side terminal observations. |
 | `src/config/**` | Config schema/defaults, precedence, env overrides, warnings, agent-dir resolution. |
 | `src/agents/**` | Agent frontmatter/discovery, precedence, access inference, project-agent policy. |
 | `src/child/**` | Deterministic spawn plan, run paths, atomic files, command allowlist, session parsing, pipe protocol/transport, pi result adapter. |
@@ -74,8 +74,8 @@ them at the developer's default core.
    Registration is trusted code, but it cannot bypass these checks. A live child owns
    its scheduler slot until it settles or exits, even when a sync wait returned
    `timeout` or `blocked`.
-5. **Fail closed.** With no core endpoint (no `HC_TERMINAL_SOCKET` and no configured
-   `herdrCore.socketPath`), with an old core, or without a resolvable pi, no tools are
+5. **Fail closed.** Without a validated local Rex context or a supported hc endpoint
+   for the selected backend, or without a resolvable pi, no tools are
    registered. A provider/adapter throw is contained and marks the run failed.
 6. **Privacy.** Events, `run.json`, and persistence entries carry IDs, state, paths, and
    usage — never task text, result text, environment variables, or provider keys.

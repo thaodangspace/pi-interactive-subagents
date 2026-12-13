@@ -26,6 +26,8 @@ export interface TerminalLaunch {
 }
 
 export interface TerminalBackend {
+  readonly id?: "rex" | "herdr-core";
+  restore?(record: import("../runtime/types.ts").SubagentRecord): void;
   /** Optional terminal UI metadata, merged under the shared ownership labels. */
   launchLabels(env: NodeJS.ProcessEnv, runId: string): Record<string, string>;
   launch(request: TerminalLaunch, signal?: AbortSignal): Promise<TerminalSnapshot>;

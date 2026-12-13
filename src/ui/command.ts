@@ -4,6 +4,8 @@
  * Works in TUI, RPC, and print mode: interactive selection only when UI is
  * available, plain notifications otherwise. Actions never block on a child.
  */
+import { selectedLocalBackend } from "../intertool/provider-id.ts";
+import { attachCommand } from "../backend/attach.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 
 import { formatConfigDiagnostics } from "../config/config.ts";
@@ -31,7 +33,7 @@ const HELP_TEXT = [
   "",
   "list         current children (default)",
   "plan         the full declared plan with per-item status",
-  "attach <id>  print the hc attach command",
+  "attach <id>  print terminal attach instructions",
   "result <id>  print the last settled result",
   "kill <id>    interrupt and kill a child",
   "config       effective configuration and agent directories",
@@ -110,7 +112,8 @@ export function registerInteractiveSubagentsCommand(pi: ExtensionAPI, deps: Comm
           "agents.user": runtime.agentDirs.user,
           "agents.project": runtime.agentDirs.project ?? "(none)",
           "agents.package": runtime.agentDirs.package,
-          "herdrCore.version": runtime.prerequisites.coreVersion ?? "unknown",
+          backend: runtime.backend?.id ?? "herdr-core",
+          [runtime.backend?.id === "rex" ? "rex.version" : "herdrCore.version"]: runtime.prerequisites.coreVersion ?? "unknown",
           mode: runtime.mode,
           "defaultMode": runtime.config.defaultMode,
           "wakeOnSettle": String(runtime.config.wakeOnSettle),
@@ -168,10 +171,14 @@ export function registerInteractiveSubagentsCommand(pi: ExtensionAPI, deps: Comm
         case "kill": {
           const record = await resolveForCommand(session, ctx, action, id);
           if (!record) return;
+          if (action !== "result" && !selectedLocalBackend(session.runtime.backend, record)) {
+            ctx.ui.notify("Original terminal backend unavailable", "warning");
+            return;
+          }
           if (action === "attach") {
             ctx.ui.notify(
               [
-                `hc attach ${record.terminal}`,
+                `${attachCommand(record.terminal)}`,
                 `agent: ${record.agent}`,
                 `state: ${record.state} (${record.coreStatus})`,
                 `session: ${record.sessionFile ?? "(not discovered yet)"}`,

@@ -8,6 +8,7 @@
  */
 import { isToolCallEventType, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 
+import { rexChildTerminal } from "./src/backend/rex-child.ts";
 import { herdrChildTerminal } from "./src/backend/herdr-core.ts";
 import { isCommandAllowed, parseAllowedCommands } from "./src/child/command-allowlist.ts";
 import { parseSessionFile } from "./src/child/session-read.ts";
@@ -46,7 +47,8 @@ export default function childPipeExtension(pi: ExtensionAPI): void {
     };
   });
 
-  const terminalBackend = herdrChildTerminal(process.env);
+  const rex = process.env.PI_INTERACTIVE_SUBAGENT_REX === "1" ? rexChildTerminal(process.env) : null;
+  const terminalBackend = rex ?? herdrChildTerminal(process.env);
   let ctx: ExtensionContext | null = null;
   let server: ChildPipeServer | null = null;
   let starting: Promise<void> | null = null;
@@ -166,11 +168,13 @@ export default function childPipeExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("turn_start", (_event, context) => {
+    rex?.start();
     rememberContext(context);
   });
 
   pi.on("agent_settled", async (event) => {
     labelSession();
+    rex?.settle();
     const running = server;
     if (!running) return;
     // `at` is child-clock and only used for coarse staleness; `turn` orders hints.
@@ -187,10 +191,12 @@ export default function childPipeExtension(pi: ExtensionAPI): void {
 
   pi.on("ui_prompt_start", (event) => {
     blockedKind = event.kind;
+    rex?.prompt(blockedKind);
   });
 
   pi.on("ui_prompt_end", () => {
     blockedKind = null;
+    rex?.prompt(null);
   });
 
   pi.on("session_shutdown", async () => {

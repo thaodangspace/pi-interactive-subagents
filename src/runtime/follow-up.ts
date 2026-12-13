@@ -6,6 +6,7 @@
  * source; the pipe only carries the message. Blocked children are never sent
  * input.
  */
+import { attachCommand } from "../backend/attach.ts";
 import path from "node:path";
 
 import { connectChildPipe } from "../child/pipe-transport.ts";
@@ -80,7 +81,7 @@ export async function sendFollowUp(
     const blocked = session.registry.update(record.childId, { state: "blocked", coreStatus: "blocked" });
     session.persistence?.append(blocked);
     throw new InteractiveSubagentError("blocked", "the child is blocked; a human must answer before a follow-up", {
-      hint: `attach with hc attach ${record.terminal}`,
+      hint: `attach with ${attachCommand(record.terminal)}`,
       data: {
         kind: terminal.status?.kind ?? record.turns.at(-1)?.blocked?.kind,
       },
