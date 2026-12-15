@@ -74,7 +74,7 @@ export type ServiceFeature =
   | "result-adapters";
 
 export interface InteractiveSubagentsCapabilities {
-  backend: typeof HERDR_CORE_PROVIDER_ID | "rex";
+  backend: typeof HERDR_CORE_PROVIDER_ID | "rex" | "paseo";
   coreVersion: string;
   piVersion: string;
   platforms: string[];

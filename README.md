@@ -1,7 +1,7 @@
 # pi-interactive-subagents
 
 Delegate self-contained tasks from [Pi](https://pi.dev) to **interactive Pi subagents**.
-Built-in terminal backends: Rex and [Herdr Core (`hc`)](https://herdr.dev).
+Built-in terminal backends: Paseo Terminal, Rex and [Herdr Core (`hc`)](https://herdr.dev).
 
 The parent stays the orchestrator. Each child gets an isolated context window, a real
 terminal a human can attach to, and a normal pi session file that is the authoritative
@@ -23,7 +23,7 @@ module map and invariants.
 
 - Node.js >= 22
 - pi >= 1.5.0
-- Either local Rex CLI and server 1.0.1 (API 31), or herdr-core (`hc`) >= 0.1.16, tested against 0.1.21.
+- Local Paseo CLI and daemon 0.21.3, local Rex CLI and server 1.0.1 (API 31), or herdr-core (`hc`) >= 0.1.16, tested against 0.1.21.
 - For hc, a reachable core endpoint: run pi **inside** an `hc` terminal (`HC_TERMINAL_ID` and
   `HC_TERMINAL_SOCKET` set), or point it at a core socket from outside
   (`herdrCore.socketPath` / `PI_INTERACTIVE_SUBAGENTS_SOCKET`, absolute)
@@ -32,10 +32,14 @@ module map and invariants.
 
 Start Pi inside Rex to open one background tab per child without changing focus.
 The default `backend: "auto"` verifies `REX_BLOCK` and the local CLI/server before
-registering tools. Without a Rex pane it uses hc as before. If validation fails,
+registering tools. Without a Rex pane, a Paseo agent uses Paseo Terminal; otherwise Pi uses hc. If Rex validation fails,
 Pi warns and tries hc **before launch only**. Rex does not require hc.
 
-Set `"backend": "rex"` or `"backend": "herdr-core"` in `interactive-subagents.json`
+Paseo requires a local Pi workspace agent and Node with process.execve. Failed
+Paseo validation disables spawning rather than redirecting tasks. Open the named
+workspace terminal for takeover. See [Paseo Terminal](docs/paseo-terminal.md).
+
+Set `"backend": "paseo"`, `"backend": "rex"` or `"backend": "herdr-core"` in `interactive-subagents.json`
 to pin the session (no fallback), or use `PI_INTERACTIVE_SUBAGENTS_BACKEND`.
 Reload Pi after changes. Check `/interactive-subagents config` for the effective backend.
 Use the Rex tab or `/interactive-subagents attach <id>` for human takeover. Do not
@@ -532,8 +536,11 @@ rejected.
 
 ## Terminal lifecycle
 
-`cleanup: "keep"` (default) leaves a settled child's terminal in hc so you can `attach`
-and inspect it; `"remove"` kills and removes it once the turn's result is delivered. On
+`cleanup: "keep"` (hc default) leaves a settled child's terminal in hc so you can `attach`
+and inspect it; `"remove"` closes it after finalization. Rex and Paseo default to `"remove"`;
+set `cleanup: "keep"` explicitly for follow-ups. Control `list` includes open terminals
+even with `includeFinished: false`. Use `close` by ID or `close_all` for this parent's
+settled terminals without cancelling active tasks or changing saved results. On
 `session_shutdown` every child this session started is killed, and its terminal is
 removed, so quitting never leaves dead terminals behind.
 

@@ -89,7 +89,7 @@ export async function cleanupFinishedChild(
   session.settleHints?.close(record.childId);
   if (!options.remove) return;
   try {
-    await session.runtime.backend.kill(record.terminal);
+    await session.runtime.backend.kill(record.terminal, { settledTurn: record.turn });
   } catch (error) {
     const normalized = toInteractiveSubagentError(error);
     if (normalized.code !== "not_found" && normalized.code !== "finished") throw normalized;
@@ -100,6 +100,7 @@ export async function cleanupFinishedChild(
     const normalized = toInteractiveSubagentError(error);
     if (normalized.code !== "not_found" && normalized.code !== "finished") throw normalized;
   }
+  session.registry.update(record.childId, { terminalState: "finished" });
 }
 
 /** A child is safe to remove only when it is not starting, working, or blocked. */

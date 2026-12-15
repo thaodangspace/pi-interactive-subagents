@@ -113,7 +113,7 @@ export function registerInteractiveSubagentsCommand(pi: ExtensionAPI, deps: Comm
           "agents.project": runtime.agentDirs.project ?? "(none)",
           "agents.package": runtime.agentDirs.package,
           backend: runtime.backend?.id ?? "herdr-core",
-          [runtime.backend?.id === "rex" ? "rex.version" : "herdrCore.version"]: runtime.prerequisites.coreVersion ?? "unknown",
+          [runtime.backend?.id === "paseo" ? "paseo.version" : runtime.backend?.id === "rex" ? "rex.version" : "herdrCore.version"]: runtime.prerequisites.coreVersion ?? "unknown",
           mode: runtime.mode,
           "defaultMode": runtime.config.defaultMode,
           "wakeOnSettle": String(runtime.config.wakeOnSettle),

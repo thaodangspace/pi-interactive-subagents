@@ -45,6 +45,7 @@ export interface LoadConfigOptions {
 }
 
 export interface LoadedConfig {
+  cleanupExplicit?: boolean;
   config: InteractiveSubagentsConfig;
   warnings: ConfigWarning[];
   paths: ConfigPaths;
@@ -100,6 +101,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
   const paths = configPaths({ cwd: options.cwd, agentDir: options.agentDir });
   const warnings: ConfigWarning[] = [];
   let config = cloneDefaultConfig();
+  let cleanupExplicit = false;
 
   const globalFile = await readLayerFile(paths.global, path.join(path.dirname(paths.global), LEGACY_CONFIG_FILE_NAME));
   if (globalFile.error) {
@@ -107,6 +109,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
   } else if (globalFile.exists) {
     const validated = validateConfig(globalFile.value, "global");
     warnings.push(...validated.warnings);
+    cleanupExplicit = validated.value.cleanup !== undefined;
     config = applyConfigLayer(config, validated.value);
   }
 
@@ -118,6 +121,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
     } else {
       const validated = validateConfig(projectFile.value, "project");
       warnings.push(...validated.warnings);
+      cleanupExplicit ||= validated.value.cleanup !== undefined;
       config = applyConfigLayer(config, validated.value);
     }
   }
@@ -128,6 +132,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
 
   return {
     config,
+    cleanupExplicit: cleanupExplicit || fromEnv.value.cleanup !== undefined,
     warnings,
     paths: {
       global: globalFile.exists ? globalFile.file : paths.global,

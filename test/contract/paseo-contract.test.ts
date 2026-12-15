@@ -142,6 +142,30 @@ test("copied Apache-2.0 sources ship with their licence text and a stated NOTICE
   assert.match(evidence.notice.noticeFileDisposition, /no NOTICE/u);
 });
 
+test("0.21.3 shared Pi builder forwards child env but does not turn it into launch restrictions", async () => {
+  const audit = JSON.parse(await readFile(new URL("../fixtures/paseo-contract/0.21.3.json", import.meta.url), "utf8"));
+  const record = (await loadEvidence()).liveModules.find((entry) => entry.path.endsWith("providers/pi/runtime.js"));
+  assert.ok(record);
+  const file = fixturePath(record.path);
+  assert.equal(sha256(await readFile(file, "utf8")), audit.modules["providers/pi/runtime.js"]);
+  const { buildPiLaunch } = await import(new URL(`file://${file}`).href);
+  for (const session of [undefined, "/fixture/resume.jsonl"]) {
+    const launch = buildPiLaunch({
+      command: ["pi"],
+      runtimeSettings: { env: { PI_INTERACTIVE_SUBAGENT: "0" } },
+      session: {
+        cwd: "/fixture", session, env: { PI_INTERACTIVE_SUBAGENT: "1" },
+        extraArgs: ["--approve"], extensionPaths: ["/fixture/paseo.mjs"],
+      },
+    });
+    assert.equal(launch.env.PI_INTERACTIVE_SUBAGENT, "1");
+    assert.deepEqual(launch.argv, [
+      "pi", "--mode", "rpc", "--approve", ...(session ? ["--session", session] : []),
+      "--extension", "/fixture/paseo.mjs",
+    ]);
+  }
+});
+
 test("the executed upstream launch builder emits model, thinking, and exactly one injected extension", async () => {
   evidence ??= await loadEvidence();
   const record = evidence.liveModules.find((entry) => entry.path.endsWith("providers/pi/runtime.js"));

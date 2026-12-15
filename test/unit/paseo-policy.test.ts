@@ -204,6 +204,31 @@ test("absent, misdirected, stale, and version-skewed acknowledgements execute ze
   }
 });
 
+test("Paseo bootstrap markers cannot substitute for a complete observed policy", async () => {
+  const policy = readOnlyPolicy({ deniedTools: ["write", "edit"] });
+  const launch = launchIdentity();
+  const { provider, calls } = recordingProvider();
+  const created = await dormantCreate({ policy, launch, provider });
+  assert.ok(created.childId);
+  for (const overrides of [
+    { observedExtensions: [] },
+    { observedExtensions: ["policy", "policy"] },
+    { observedDeniedTools: ["write"] },
+    { observedDeniedTools: ["write", "bash"] },
+    { observedActiveTools: ["read", "interactive_subagent"] },
+    { observedActiveTools: ["read", "create_agent"] },
+  ]) {
+    const result = await deliverWhenReady({
+      created, provider, policy, launch, task: "must not be delivered",
+      ack: ackFor(created.childId, policy, launch, overrides),
+      options: { ...FRESH, ledger: new AckLedger() },
+    });
+    assert.equal(result.status, "rejected", JSON.stringify(overrides));
+  }
+  assert.equal(calls.deliver, 0);
+  assert.equal(calls.turns, 0);
+});
+
 test("a consumed acknowledgement cannot be replayed into a second turn", async () => {
   const policy = readOnlyPolicy();
   const launch = launchIdentity();

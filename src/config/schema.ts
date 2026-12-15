@@ -73,7 +73,7 @@ export interface HerdrCoreConnectionConfig {
 export interface InteractiveSubagentsConfig {
   maxConcurrency: number;
   maxDepth: number;
-  backend: "auto" | "rex" | "herdr-core";
+  backend: "auto" | "paseo" | "rex" | "herdr-core";
   defaultMode: DefaultMode;
   startupTimeoutMs: number;
   waitTimeoutMs: number;
@@ -418,7 +418,7 @@ export function validateConfig(raw: unknown, source: ConfigSource): ValidationRe
   boolean("parallelWrites");
   boolean("sweepFinishedTerminals");
   boolean("wakeOnSettle");
-  enumeration("backend", ["auto", "rex", "herdr-core"]);
+  enumeration("backend", ["auto", "paseo", "rex", "herdr-core"]);
   enumeration("defaultMode", DEFAULT_MODES);
   enumeration("notify", NOTIFY_MODES);
   enumeration("agentScope", AGENT_SCOPES);
@@ -545,8 +545,8 @@ export function envOverrides(env: NodeJS.ProcessEnv): ValidationResult {
 
   const backend = env.PI_INTERACTIVE_SUBAGENTS_BACKEND;
   if (backend !== undefined) {
-    if (backend === "auto" || backend === "rex" || backend === "herdr-core") value.backend = backend;
-    else warnings.push({ source: "env", field: "backend", message: "expected auto, rex or herdr-core" });
+    if (backend === "auto" || backend === "paseo" || backend === "rex" || backend === "herdr-core") value.backend = backend;
+    else warnings.push({ source: "env", field: "backend", message: "expected auto, paseo, rex or herdr-core" });
   }
   const scope = envValue(env, "PI_INTERACTIVE_SUBAGENTS_AGENT_SCOPE", "PI_HC_SUBAGENTS_AGENT_SCOPE");
   if (scope !== undefined && scope !== "") {

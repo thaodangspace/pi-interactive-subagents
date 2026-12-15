@@ -4,6 +4,7 @@
  * Milestone 3 adds `send` over the private child pipe. Screen output remains
  * lossy and is never treated as the result.
  */
+import { cleanupFinishedChild, isSafeToRemove } from "../runtime/lifecycle.ts";
 import { selectedLocalBackend } from "../intertool/provider-id.ts";
 import { attachCommand } from "../backend/attach.ts";
 import path from "node:path";
@@ -43,11 +44,11 @@ import { CONTROL_TOOL_NAME } from "./names.ts";
 import type { ToolSession } from "./session.ts";
 
 const ControlParams = Type.Object({
-  action: StringEnum(["list", "wait", "output", "result", "attach", "interrupt", "kill", "send"] as const),
+  action: StringEnum(["list", "wait", "output", "result", "attach", "interrupt", "kill", "close", "close_all", "send"] as const),
   id: Type.Optional(Type.String({ description: "Child id, terminal address/name, or slug" })),
   timeoutMs: Type.Optional(Type.Number()),
   lines: Type.Optional(Type.Number({ description: "For output; default 60" })),
-  includeFinished: Type.Optional(Type.Boolean({ description: "For list; default true" })),
+  includeFinished: Type.Optional(Type.Boolean({ description: "For list; false still includes open terminals" })),
   message: Type.Optional(
     Type.String({ description: "For send; follow-up text delivered over the private pipe to a live child" }),
   ),
@@ -293,9 +294,18 @@ async function storedResult(
 }
 
 async function listAction(session: ToolSession, params: ControlParamsType): Promise<AgentToolResult<SubagentResultDetails>> {
-  const records = session.registry.listForParent(session.runtime.parentSessionId, {
-    includeFinished: params.includeFinished ?? true,
-  });
+  const records: SubagentRecord[] = [];
+  for (let record of session.registry.listForParent(session.runtime.parentSessionId)) {
+    if (isSafeToRemove(record) && record.terminalState === "live" && selectedLocalBackend(session.runtime.backend, record)) {
+      try {
+        const terminal = await session.runtime.backend.tryGet(record.terminal);
+        if ((!terminal || terminal.state === "finished") && session.registry.get(record.childId) === record) {
+          record = session.registry.update(record.childId, { terminalState: "finished" });
+        }
+      } catch { /* Inspection failure is not proof of exit. */ }
+    }
+    if (params.includeFinished !== false || !isSafeToRemove(record) || record.terminalState === "live") records.push(record);
+  }
   if (records.length === 0) {
     return {
       content: [{ type: "text", text: "No subagents for this session." }],
@@ -304,7 +314,7 @@ async function listAction(session: ToolSession, params: ControlParamsType): Prom
   }
   const lines = records.map((record) => {
     const duration = Math.round(durationOf(record) / 1000);
-    return `${record.slug}  ${record.state}  ${record.terminal}  ${record.agent}  ${record.cwd}  turn ${record.turn}  ${duration}s`;
+    return `${record.slug}  ${record.state}  terminal:${record.terminalState}  ${record.terminal}  ${record.agent}  ${record.cwd}  turn ${record.turn}  ${duration}s`;
   });
   const subagents = records.map((record) => ({
     childId: record.childId,
@@ -313,6 +323,7 @@ async function listAction(session: ToolSession, params: ControlParamsType): Prom
     state: record.state,
     terminal: record.terminal,
     terminalName: record.terminalName,
+    terminalState: record.terminalState,
     cwd: record.cwd,
     turn: record.turn,
     durationMs: durationOf(record),
@@ -593,6 +604,34 @@ async function interruptAction(
   }
 }
 
+async function closeAction(session: ToolSession, target?: SubagentRecord): Promise<AgentToolResult<SubagentResultDetails>> {
+  const records = target ? [target] : session.registry.listForParent(session.runtime.parentSessionId);
+  const failures: string[] = [];
+  let closed = 0, skipped = 0;
+  for (const item of records) {
+    const record = session.registry.get(item.childId);
+    if (!record || record.terminalState === "finished") continue;
+    if (!isSafeToRemove(record)) {
+      if (target) return errorResult("Child is active; use kill to cancel", "validation", detailsFor(record));
+      skipped++;
+      continue;
+    }
+    if (!selectedLocalBackend(session.runtime.backend, record)) {
+      failures.push(record.slug + ": backend unavailable");
+      continue;
+    }
+    try {
+      await cleanupFinishedChild(session, record, { remove: true });
+      closed++;
+    } catch (error) {
+      failures.push(record.slug + ": " + describeCoreError(error));
+    }
+  }
+  const message = `Closed ${closed} settled terminal(s); skipped ${skipped} active.`;
+  if (failures.length) return errorResult([message, ...failures].join("\n"), "unavailable", unknownDetails());
+  return { content: [{ type: "text", text: message }], details: target ? detailsFor(target) : { ...unknownDetails(), state: "completed" } };
+}
+
 async function killAction(
   session: ToolSession,
   record: SubagentRecord,
@@ -749,9 +788,9 @@ export function registerControlTool(
     ...(options.exposure === "model-only" ? { exposure: "model-only" as const } : {}),
     label: "Interactive Subagent Control",
     description:
-      "Inspect and manage interactive subagents owned by this session: list, wait, output, result, attach, interrupt, kill, send. send only works while the child is live; a child cannot be resumed after /reload or a parent restart.",
+      "Inspect and manage interactive subagents owned by this session: list, wait, output, result, attach, interrupt, kill, close, close_all, send. close and close_all only close settled terminals and preserve results. send only works while the child is live; a child cannot be resumed after /reload or a parent restart.",
     promptSnippet:
-      "Inspect or manage interactive subagents (list, wait, output, result, attach, interrupt, kill, send).",
+      "Inspect or manage interactive subagents (list, wait, output, result, attach, interrupt, kill, close, close_all, send).",
     promptGuidelines: [
       `Use ${CONTROL_TOOL_NAME} wait or result instead of sleeping or polling for a subagent.`,
       `Use ${CONTROL_TOOL_NAME} output only for debugging; screen output is lossy and never the authoritative result.`,
@@ -772,6 +811,7 @@ export function registerControlTool(
       if (timeoutIssue) return errorResult(timeoutIssue, "validation", unknownDetails());
 
       if (params.action === "list") return listAction(session, params);
+      if (params.action === "close_all") return closeAction(session);
 
       const id = params.id?.trim() ?? "";
       if (id.length === 0) {
@@ -811,8 +851,10 @@ export function registerControlTool(
           return attachAction(session, record);
         case "interrupt":
           return interruptAction(session, record);
+        case "close":
+          return closeAction(session, record);
         case "kill":
-          return killAction(session, record);
+          return isSafeToRemove(record) ? closeAction(session, record) : killAction(session, record);
         case "send":
           return sendAction(session, record, params, signal);
         default:

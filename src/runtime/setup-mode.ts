@@ -6,7 +6,7 @@ import type { PrerequisitesResult } from "../backend/herdr-prerequisites.ts";
 import { COMMAND_NAME } from "../ui/command-name.ts";
 
 export function setupMessage(prerequisites: PrerequisitesResult): string {
-  if (prerequisites.reason === "rex_unavailable") return prerequisites.message;
+  if (prerequisites.reason === "rex_unavailable" || prerequisites.reason === "paseo_unavailable") return prerequisites.message;
   const lines: string[] = [];
   lines.push("Without Rex or a configured socket, interactive-subagents requires pi to run inside a herdr-core terminal.");
   lines.push("");

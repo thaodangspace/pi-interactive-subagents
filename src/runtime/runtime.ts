@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { ThinkingLevel } from "../agents/agents.ts";
+import { PaseoBackend, paseoCommand, probePaseo, PASEO_VERSION } from "../backend/paseo.ts";
 import { RexBackend, probeRex, rexCommand } from "../backend/rex.ts";
 import { resolvePiInvocation } from "../child/pi-invocation.ts";
 import { prepareHerdrCore } from "../backend/herdr-core.ts";
@@ -96,6 +97,23 @@ export function modelRef(model: { provider?: unknown; id?: unknown } | null | un
 
 export async function selectBackend(config: InteractiveSubagentsConfig, env: NodeJS.ProcessEnv, parentSessionId: string, warnings: ConfigWarning[], run = rexCommand(env)) {
   const child = (env.PI_INTERACTIVE_SUBAGENT ?? env.PI_HC_SUBAGENT) === "1";
+  if (!child && (config.backend === "paseo" || (config.backend === "auto" && env.PASEO_AGENT_ID && !env.REX_BLOCK))) {
+    const cli = paseoCommand(env);
+    const pi = resolvePiInvocation({ env });
+    try {
+      const context = await probePaseo(cli, env);
+      const prerequisites: PrerequisitesResult = {
+        available: pi.ok, reason: pi.ok ? "ok" : "missing_pi", message: pi.ok ? "Paseo ready" : "Cannot resolve pi",
+        pi, parentSessionId, parentTerminalId: context.agent, coreVersion: PASEO_VERSION, minimumVersion: PASEO_VERSION, missingEnv: [],
+      };
+      return { backend: new PaseoBackend(cli, context, parentSessionId, env), prerequisites };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Paseo validation failed";
+      const prerequisites: PrerequisitesResult = { available: false, reason: "paseo_unavailable", message,
+        pi, parentSessionId, parentTerminalId: null, coreVersion: null, minimumVersion: PASEO_VERSION, missingEnv: [] };
+      return { backend: new PaseoBackend(cli, { agent: "", workspace: "", server: "" }, parentSessionId, env), prerequisites };
+    }
+  }
   if (!child && (config.backend === "rex" || (config.backend === "auto" && env.REX_BLOCK))) {
     const pi = resolvePiInvocation({ env });
     try {
@@ -128,6 +146,7 @@ export async function createRuntime(options: CreateRuntimeOptions): Promise<Exte
     agentDir,
   });
   const { backend, prerequisites } = await selectBackend(loaded.config, env, options.parentSessionId, loaded.warnings);
+  if ((backend instanceof RexBackend || backend instanceof PaseoBackend) && !loaded.cleanupExplicit) loaded.config.cleanup = "remove";
   const mode: RuntimeMode =
     prerequisites.reason === "child_mode" ? "child" : prerequisites.available ? "ready" : "setup";
 
@@ -166,7 +185,7 @@ export function runtimeDiagnostics(runtime: ExtensionRuntime): string {
     `backend: ${runtime.backend.id ?? "herdr-core"}`,
     ...runtime.configWarnings.filter(w => w.field === "backend").map(w => w.message),
     `${runtime.backend.id ?? "herdrCore"}.version: ${runtime.prerequisites.coreVersion ?? "unknown"}`,
-    ...(runtime.backend.id === "rex" ? [] : [`herdrCore.socket: ${runtime.terminalEndpoint ?? "(none)"}`]),
+    ...(runtime.backend.id === "rex" || runtime.backend.id === "paseo" ? [] : [`herdrCore.socket: ${runtime.terminalEndpoint ?? "(none)"}`]),
     `${runtime.backend.id ?? "herdrCore"}.parent: ${runtime.parentTerminalId ?? "(none: parentless children)"}`,
     `mode: ${runtime.mode}`,
   ];

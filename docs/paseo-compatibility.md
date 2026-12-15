@@ -15,6 +15,30 @@ This document separates two things that must not be confused:
 A passing "provider unavailable" test is not a passing compatibility gate. The
 gate is BLOCKED, and the backend must stay unavailable.
 
+## 0.21.3 offline revalidation — BLOCKED
+
+See the [revalidation plan](paseo-0.21-revalidation.md) and [artifact hashes](../test/fixtures/paseo-contract/0.21.3.json).
+References below are relative to the bundled server's `dist/server/server/agent/`; Pi means
+`providers/pi/agent.js`. Inspected packaged JS, not the running daemon. The test executes
+only the byte-identical launch builder. Historical counts and evidence below refer to 0.19.3.
+
+| Required capability | 0.21.3 evidence | Verdict |
+|---|---|---|
+| Exact per-child tool policy | Pi:48–54 strict options: sessionDir and two timeouts. Create and resume pass trust args, not tool flags (Pi:262–275,2293–2302,2361). | Missing on inspected path |
+| Trusted policy extension | Both paths supply only Paseo's extension. Pi:469–471 can append a system prompt, not enforce policy. | Missing |
+| Guaranteed dormant start | `create-agent/create.js:36–56` conditionally sends after creation; `tools/paseo-tools.js:997–1001` requires initialPrompt. No verified barrier against concurrent sends. | Unproven |
+| Pre-turn policy acknowledgement | No policyReady, policy_ready or policyDigest in the bundled protocol or agent directory. Pi:990 dispatches runtime prompt; no verified identity-bound policy check before it. | Unproven |
+| Project approval control | **Changed:** Pi:262–264 makes approval conditional, but `create-agent/create.js:109` enables it for session creation. Internal mode is not a delegated-child opt-out. Resume uses launch context too. | Blocked for ordinary children |
+| Per-child MCP scoping | `runtime-mcp-config.js:29–35` adds Paseo; Pi:295–307,441–442 registers servers; `tools/paseo-tools.js:1490,2993` defines creation and permission tools. No verified exclusion across all routes. | Unproven |
+
+The shared builder merges session env over runtime env (runtime.js:11–15). The new
+create/resume test shows a child marker does not change argv. The policy fixture now
+rejects missing/duplicate policy extensions and partial or substituted denied sets
+before delivery. These are offline tests, not daemon attestations. Do not enable
+selection, run Phase 1B or proceed to Phase 2. Request upstream support for the
+missing launch controls and a documented, testable readiness barrier covering
+approval and MCP; recheck the other unknowns before assuming upstream changes there.
+
 ## Actual upstream identity
 
 The Pi provider is **not** in the local plugin workspace. It ships inside Paseo.

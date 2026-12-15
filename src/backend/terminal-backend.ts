@@ -26,7 +26,7 @@ export interface TerminalLaunch {
 }
 
 export interface TerminalBackend {
-  readonly id?: "rex" | "herdr-core";
+  readonly id?: "paseo" | "rex" | "herdr-core";
   restore?(record: import("../runtime/types.ts").SubagentRecord): void;
   /** Optional terminal UI metadata, merged under the shared ownership labels. */
   launchLabels(env: NodeJS.ProcessEnv, runId: string): Record<string, string>;
@@ -38,6 +38,6 @@ export interface TerminalBackend {
   read(terminal: string, lines?: number): Promise<{ text: string; how: string; complete: boolean }>;
   label(terminal: string, labels: Record<string, string | null>): Promise<void>;
   interrupt(terminal: string): Promise<{ outcome: string; key: string }>;
-  kill(terminal: string): Promise<void>;
+  kill(terminal: string, options?: { settledTurn: number }): Promise<void>;
   remove(terminal: string): Promise<unknown>;
 }

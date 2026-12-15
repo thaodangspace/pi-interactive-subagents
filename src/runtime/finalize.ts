@@ -30,6 +30,7 @@ import {
 } from "./summarizer.ts";
 import type { SubagentRecord, TurnOutcome } from "./types.ts";
 import { coreStatusOf, updateCurrentTurns } from "./types.ts";
+import { cleanupFinishedChild } from "./lifecycle.ts";
 import type { ToolSession } from "../tools/session.ts";
 
 /** Serialize run.json writes per file so a late observation cannot win. */
@@ -140,6 +141,18 @@ function summarizerEnabled(session: ToolSession): boolean {
   return session.runtime?.config?.resultSummarizer === "model";
 }
 
+async function autoClose(session: ToolSession, record: SubagentRecord) {
+  if (session.runtime?.config?.cleanup !== "remove" || record.terminalState !== "live" ||
+      session.registry.get(record.childId) !== record) return record;
+  try {
+    await cleanupFinishedChild(session, record, { remove: true });
+    return session.registry.get(record.childId) ?? record;
+  } catch {
+    // Keep the result and leave the terminal visible for a manual retry.
+    return record;
+  }
+}
+
 export async function finalizeFromSession(options: FinalizeOptions): Promise<FinalizeResult> {
   const { session, record, terminal, parsed } = options;
   // Both the failure and the success path return from here, so release the
@@ -197,7 +210,7 @@ export async function finalizeFromSession(options: FinalizeOptions): Promise<Fin
     });
     session.persistence?.append(updated);
     return {
-      record: updated,
+      record: await autoClose(session, updated),
       outcome: options.fallbackOutcome,
       state: "failed",
       result: {
@@ -343,7 +356,7 @@ export async function finalizeFromSession(options: FinalizeOptions): Promise<Fin
 
   session.persistence?.append(updated);
   return {
-    record: updated,
+    record: await autoClose(session, updated),
     outcome,
     state,
     result: {

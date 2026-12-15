@@ -47,8 +47,8 @@ export default function childPipeExtension(pi: ExtensionAPI): void {
     };
   });
 
-  const rex = process.env.PI_INTERACTIVE_SUBAGENT_REX === "1" ? rexChildTerminal(process.env) : null;
-  const terminalBackend = rex ?? herdrChildTerminal(process.env);
+  const observed = process.env.PI_INTERACTIVE_SUBAGENT_REX === "1" || process.env.PI_INTERACTIVE_SUBAGENT_PASEO ? rexChildTerminal(process.env) : null;
+  const terminalBackend = observed ?? herdrChildTerminal(process.env);
   let ctx: ExtensionContext | null = null;
   let server: ChildPipeServer | null = null;
   let starting: Promise<void> | null = null;
@@ -168,13 +168,13 @@ export default function childPipeExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("turn_start", (_event, context) => {
-    rex?.start();
+    observed?.start();
     rememberContext(context);
   });
 
   pi.on("agent_settled", async (event) => {
     labelSession();
-    rex?.settle();
+    observed?.settle();
     const running = server;
     if (!running) return;
     // `at` is child-clock and only used for coarse staleness; `turn` orders hints.
@@ -191,12 +191,12 @@ export default function childPipeExtension(pi: ExtensionAPI): void {
 
   pi.on("ui_prompt_start", (event) => {
     blockedKind = event.kind;
-    rex?.prompt(blockedKind);
+    observed?.prompt(blockedKind);
   });
 
   pi.on("ui_prompt_end", () => {
     blockedKind = null;
-    rex?.prompt(null);
+    observed?.prompt(null);
   });
 
   pi.on("session_shutdown", async () => {

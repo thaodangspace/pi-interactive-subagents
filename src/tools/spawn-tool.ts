@@ -876,19 +876,6 @@ export function registerSpawnTool(
         session.service?.emitSettled(finalized);
         session.onRecordChange?.(finalized.record);
 
-        if (runtime.config.cleanup === "remove") {
-          try {
-            await runtime.backend.kill(finalTerminal.address);
-          } catch {
-            // already finished
-          }
-          try {
-            await runtime.backend.remove(finalTerminal.address);
-          } catch {
-            // best effort
-          }
-        }
-
         return finalized.result;
       } catch (error) {
         const normalized = toInteractiveSubagentError(error);

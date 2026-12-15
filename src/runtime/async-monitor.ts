@@ -18,7 +18,6 @@ import {
   readScreenTail,
 } from "./finalize.ts";
 import { ChildStateMachine, observationFromTerminal, type Transition } from "./state-machine.ts";
-import { cleanupFinishedChild } from "./lifecycle.ts";
 import type { SubagentRecord } from "./types.ts";
 import { WakeGate, type WakeSource } from "./wake-gate.ts";
 
@@ -331,9 +330,6 @@ export class AsyncMonitor {
   async #publish(finalized: FinalizeResult): Promise<void> {
     const { session } = this.#options;
     this.#options.hooks?.onSettled?.(finalized);
-    if (session.runtime.config.cleanup === "remove") {
-      await cleanupFinishedChild(session, finalized.record, { remove: true }).catch(() => {});
-    }
     this.stop("settled");
   }
 

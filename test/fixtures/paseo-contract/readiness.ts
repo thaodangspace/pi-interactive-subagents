@@ -257,8 +257,13 @@ export function evaluateReadiness(
   if (unexpectedExtension.length > 0) {
     return { ready: false, reason: "unexpected_extension", detail: unexpectedExtension.join(",") };
   }
-  if (ack.observedDeniedTools.length === 0 && input.policy.deniedTools.length > 0) {
-    return { ready: false, reason: "policy_not_active", detail: "child reported no denied tools" };
+  if (ack.observedExtensions.length !== 1) {
+    return { ready: false, reason: "policy_not_active", detail: "expected exactly one policy extension" };
+  }
+  const observed = new Set(ack.observedDeniedTools);
+  const expected = new Set(input.policy.deniedTools);
+  if (observed.size !== expected.size || [...expected].some((name) => !observed.has(name))) {
+    return { ready: false, reason: "policy_not_active", detail: "denied tool set mismatch" };
   }
   // Pure evaluation: the nonce is NOT consumed here. Consumption belongs to the
   // delivery boundary, which owns the ledger.

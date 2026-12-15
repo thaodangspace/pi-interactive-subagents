@@ -160,8 +160,11 @@ export class RexBackend implements TerminalBackend {
     await this.run(["send-key", "-s", labels.rexSession!, "-b", address, "ctrl+c"]);
     return { outcome: "sent", key: "ctrl+c" };
   }
-  async kill(address: string) {
+  async kill(address: string, options?: { settledTurn: number }) {
     const live = await this.tryGet(address);
+    if (live && options && (live.status?.state !== "idle" || live.turn !== options.settledTurn)) {
+      return unavailable("child is no longer idle on the settled turn");
+    }
     if (live) await this.run(["block", "close", "-s", live.labels.rexSession!, address]);
   }
   async remove(address: string) {

@@ -67,11 +67,12 @@ test("isolated Rex tabs, real child observations, follow-up and block-only clean
   assert.equal((await backend.get(a.address)).status?.state, "blocked");
   await assert.rejects(a.client.followUp("no", false));
   await assert.rejects(backend.interrupt(a.address));
+  await assert.rejects(backend.kill(a.address, { settledTurn: 2 }), /no longer idle/);
   await backend.kill(a.address);
   assert.equal(await backend.tryGet(a.address), null);
   await backend.remove(a.address);
   assert.ok(await backend.get(b.address));
-  await run(["block", "close", "-s", session, b.address]);
+  await backend.kill(b.address, { settledTurn: 1 });
   assert.equal(await backend.tryGet(b.address), null);
   assert.equal((await inspect()).windows[0].focused_block_id, block);
 });

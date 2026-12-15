@@ -1,0 +1,24 @@
+{
+  "packages": {
+    "cli": "0.21.3",
+    "client": "0.21.3",
+    "server": "0.21.3",
+    "protocol": "0.21.3"
+  },
+  "localPi": "1.10.0",
+  "runningDaemonVersion": null,
+  "daemonPiVersion": null,
+  "sourceRevision": null,
+  "sha256": {
+    "app.asar": "bf296c8d4870f0b4788cd34d223e857746f86f71ee9be51c54f043b584ead3df",
+    "bin/paseo": "66f53f0a2f9a568fa368474a393c32fccec51efdfd5a2abc07658225ac560fa8"
+  },
+  "moduleRoot": "@getpaseo/server/dist/server/server/agent/",
+  "modules": {
+    "providers/pi/runtime.js": "3dfd9c160d5eee1f3ed811fce2083be602f5df8600417dfc50c3474d78b9a97c",
+    "providers/pi/agent.js": "85d65887d379e35fd714567532300c55ef000f0699f8a4c40e4d8d1ef53414c5",
+    "create-agent/create.js": "54521f597c180827f736714e38744cc9d2da762671b5c5e70df61c2e40531a94",
+    "runtime-mcp-config.js": "1f310ce5a56721e53fee142b79a14448e196034808c7dc760381074d79c93d70",
+    "tools/paseo-tools.js": "d63239ec803a7663e48e4baf757ab95346d265ba5cebf9e019093702097c5e09"
+  }
+}

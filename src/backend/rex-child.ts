@@ -3,13 +3,14 @@ import path from "node:path";
 
 /** Publish only terminal observations; session JSONL remains authoritative. */
 export function rexChildTerminal(env: NodeJS.ProcessEnv) {
-  const file = path.join(env.PI_INTERACTIVE_SUBAGENT_RUN_DIR!, "rex-state.json");
+  const paseo = env.PI_INTERACTIVE_SUBAGENT_PASEO;
+  const file = path.join(env.PI_INTERACTIVE_SUBAGENT_RUN_DIR!, paseo ? "paseo-state.json" : "rex-state.json");
   let turn = 0;
   let session: string | undefined;
   let working = false;
   let kind: string | null = null;
   function snapshot() {
-    return { block: env.REX_BLOCK, session, turn, status: {
+    return { block: paseo || env.REX_BLOCK, session, turn, status: {
       state: kind ? "blocked" : working ? "working" : "idle", kind, message: "",
     } };
   }

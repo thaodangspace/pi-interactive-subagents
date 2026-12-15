@@ -219,6 +219,51 @@ function contentOf(result: AgentToolResult<SubagentResultDetails>): string {
   return first?.type === "text" ? first.text : "";
 }
 
+test("close_all preserves completed results and skips active and unrelated terminals", async () => {
+  const h = await harness();
+  try {
+    const { registry, runtime } = h.session;
+    const killed: string[] = [];
+    runtime.backend = {
+      tryGet: async () => ({ state: "live" }),
+      kill: async (id: string) => { killed.push(id); },
+      remove: async () => {},
+    } as unknown as ExtensionRuntime["backend"];
+    await settle(h);
+    registry.update(h.record.childId, { terminalState: "live" });
+    registry.create({ ...h.record, childId: "active", terminal: "t13" });
+    registry.create({ ...h.record, childId: "other", parentSessionId: "foreign", state: "completed", terminal: "t14" });
+    const list = async () => contentOf(await h.execute({ action: "list", includeFinished: false }));
+    assert.match(await list(), /completed  terminal:live  t12/);
+    await h.execute({ action: "close_all" });
+    assert.deepEqual(killed, ["t12"]);
+    assert.doesNotMatch(await list(), /t12/);
+    assert.equal(registry.get(h.record.childId)?.state, "completed");
+    assert.equal((await h.execute({ action: "result", id: h.record.childId })).details?.state, "completed");
+  } finally { await h.cleanup(); }
+});
+
+test("remove auto-closes on finalization and keeps the result", async () => {
+  const h = await harness();
+  try {
+    const { runtime, registry } = h.session;
+    runtime.config.cleanup = "remove";
+    const killed: string[] = [];
+    runtime.backend = {
+      kill: async (id: string) => { killed.push(id); },
+      remove: async () => {},
+    } as unknown as ExtensionRuntime["backend"];
+    const result = await finalizeFromSession({
+      session: h.session, record: h.record, terminal: { ...TERMINAL_FIXTURE, state: "live" },
+      parsed: parsedFixture("done"), resultFile: h.resultFile, turnStartedAtMs: Date.now(),
+      fallbackOutcome: "incomplete", fallbackError: "missing",
+    });
+    assert.deepEqual(killed, ["t12"]);
+    assert.equal(result.record.state, "completed");
+    assert.equal(registry.get(h.record.childId)?.terminalState, "finished");
+  } finally { await h.cleanup(); }
+});
+
 function noteLines(content: string): string[] {
   return content.split("\n").filter((line) => line.startsWith("note: "));
 }
