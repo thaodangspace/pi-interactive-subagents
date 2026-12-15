@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { PaseoBackend } from '../../src/backend/paseo.ts';
+import { PaseoBackend, probePaseo, PASEO_VERSION } from '../../src/backend/paseo.ts';
 import { cloneDefaultConfig, envOverrides, validateConfig } from '../../src/config/schema.ts';
 import { selectBackend } from '../../src/runtime/runtime.ts';
 
@@ -16,6 +16,28 @@ test('Paseo selection fails closed on invalid context and never overrides child 
     const child = await selectBackend(config, { ...env, PI_INTERACTIVE_SUBAGENT: '1' }, 'parent', []);
     assert.equal(child.prerequisites.reason, 'child_mode');
   }
+});
+
+test('Paseo startup can precede listing but launch still requires a verified parent', {
+  skip: typeof process.execve !== 'function' || process.platform === 'win32',
+}, async () => {
+  const agent = randomUUID();
+  const env = { PASEO_AGENT_ID: agent, PASEO_WORKSPACE_ID: 'wks_test', PASEO_HOME: '/tmp' };
+  let rows: unknown[] = [];
+  const run = async ([cmd]: string[]) => {
+    if (cmd === '--version') return PASEO_VERSION;
+    if (cmd === 'status') return JSON.stringify({ home: '/tmp', localDaemon: 'running',
+      connectedDaemon: 'reachable', daemonVersion: PASEO_VERSION, serverId: 'srv_test' });
+    assert.equal(cmd, 'ls');
+    return JSON.stringify(rows);
+  };
+  const context = await probePaseo(run, env, true);
+  assert.equal(context.pending, true);
+  await assert.rejects(probePaseo(run, env), /cannot verify parent/);
+  rows = [{ id: agent, workspaceId: 'wks_other', provider: 'pi' }];
+  await assert.rejects(probePaseo(run, env, true), /cannot verify parent/);
+  rows = [{ id: agent, workspaceId: env.PASEO_WORKSPACE_ID, provider: 'pi' }];
+  assert.equal((await probePaseo(run, env)).agent, agent);
 });
 
 test('Paseo never controls foreign terminals or treats CLI failure as absence', async () => {

@@ -101,7 +101,7 @@ export async function selectBackend(config: InteractiveSubagentsConfig, env: Nod
     const cli = paseoCommand(env);
     const pi = resolvePiInvocation({ env });
     try {
-      const context = await probePaseo(cli, env);
+      const context = await probePaseo(cli, env, true);
       const prerequisites: PrerequisitesResult = {
         available: pi.ok, reason: pi.ok ? "ok" : "missing_pi", message: pi.ok ? "Paseo ready" : "Cannot resolve pi",
         pi, parentSessionId, parentTerminalId: context.agent, coreVersion: PASEO_VERSION, minimumVersion: PASEO_VERSION, missingEnv: [],

@@ -31,3 +31,19 @@ Child observations are stored in paseo-state.json. Results come from session JSO
 The default cleanup is remove; use keep for follow-up. Human takeover is manual
 in Paseo. Focus, concurrent children, restart and model-backed turns are not
 covered by the live transport test.
+
+## Native cards (opt-in, Paseo 0.21.3)
+
+Set PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1 on the parent. The single-task
+`subagent` alias uses the same executor and policies. If another tool already
+owns that name, use the original tools without cards. During session startup
+the local daemon may not list the new parent yet. Tool discovery can proceed
+in that case, but restore is disabled and launch must verify the parent first.
+
+Paseo maps the alias to a sub_agent timeline item. For background work its
+adapter polls status.json in the private run directory. A subagent-notify
+message replaces, rather than duplicates, the result notification for replay.
+Only transcript files within the run's sessions directory are linked. Treat
+the child transcript as visible to anyone with access to the parent UI.
+The adapter cannot distinguish blocked from running or reopen a settled card
+for follow-up. Batch and chain continue to use the original tools.

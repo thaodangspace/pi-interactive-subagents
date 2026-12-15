@@ -17,6 +17,7 @@ import { setupNotification } from "./src/runtime/setup-mode.ts";
 import { shutdownOwnedChildren } from "./src/runtime/lifecycle.ts";
 import { MonitorManager } from "./src/runtime/async-monitor.ts";
 import { SettleHintHub } from "./src/runtime/settle-hints.ts";
+import { PaseoCards } from "./src/ui/paseo-subagent.ts";
 import { Notifier } from "./src/runtime/notifier.ts";
 import { RunPersistence, mergeSummaries, type PersistenceEntry } from "./src/runtime/persistence.ts";
 import { loadSummariesFromRunDirs, reconcileRuns } from "./src/runtime/reconcile.ts";
@@ -52,6 +53,7 @@ export default function interactiveSubagentsExtension(pi: ExtensionAPI): void {
   let widget: InteractiveSubagentsWidget | null = null;
   let plan: Plan | null = null;
   let toolsRegistered = false;
+  let paseoAliasRegistered = false;
   let setupNotified = false;
   let compacting = false;
   // The summarizer degradation notice is worth one line per session, not one
@@ -317,7 +319,14 @@ export default function interactiveSubagentsExtension(pi: ExtensionAPI): void {
       widget.start();
     }
     restorePlan(ctx);
-    session.onRecordChange = () => refreshWidget();
+    if (runtime.backend.id === "paseo" && runtime.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI === "1" &&
+        (paseoAliasRegistered || (!toolsRegistered && !pi.getAllTools().some(tool => tool.name === "subagent")))) {
+      session.paseoCards = new PaseoCards();
+    }
+    session.onRecordChange = record => {
+      if (record) session.paseoCards?.update(record);
+      refreshWidget();
+    };
 
     toolSession = session;
     // Prewarm the agent catalog so the first turn does not pay discovery cost.
@@ -326,6 +335,7 @@ export default function interactiveSubagentsExtension(pi: ExtensionAPI): void {
       registerSpawnTool(pi, () => toolSession, { exposure: runtime.config.exposure });
       registerControlTool(pi, () => toolSession, { exposure: runtime.config.exposure });
       registerPlanTool(pi, planHost, { exposure: runtime.config.exposure });
+      paseoAliasRegistered = !!session.paseoCards;
       toolsRegistered = true;
     }
     refreshWidget();

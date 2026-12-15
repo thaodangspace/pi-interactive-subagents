@@ -30,7 +30,7 @@ async function json(run: PaseoCommand, ...args: string[]) {
   try { return JSON.parse(await run([...args, "--json"])); }
   catch { return fail(`invalid or failed ${args[0]} request`); }
 }
-export async function probePaseo(run: PaseoCommand, env: NodeJS.ProcessEnv) {
+export async function probePaseo(run: PaseoCommand, env: NodeJS.ProcessEnv, startup = false) {
   const { PASEO_AGENT_ID: agent, PASEO_WORKSPACE_ID: workspace, PASEO_HOME: home } = env;
   if (!agent || !uuid.test(agent) || !workspace || !/^wks_[\w-]+$/.test(workspace) || !home || !path.isAbsolute(home)) {
     return fail("start Pi as a local Paseo workspace agent");
@@ -46,7 +46,12 @@ export async function probePaseo(run: PaseoCommand, env: NodeJS.ProcessEnv) {
       status.daemonVersion !== PASEO_VERSION || version.trim() !== PASEO_VERSION || !/^srv_[\w-]+$/.test(status.serverId)) {
     return fail(`requires local CLI and daemon ${PASEO_VERSION}`);
   }
+  // Paseo publishes new agents only after Pi finishes session_start. Permit
+  // discovery only; launch always repeats the strict probe before creation.
   const matches = Array.isArray(agents) ? agents.filter(a => a?.id === agent) : [];
+  if (startup && Array.isArray(agents) && matches.length === 0) {
+    return { agent, workspace, server: String(status.serverId), pending: true };
+  }
   if (matches.length !== 1 || matches[0].workspaceId !== workspace || !/^pi(?:\/|$)/.test(matches[0].provider) || matches[0].archivedAt) {
     return fail("cannot verify parent Pi agent and workspace");
   }
@@ -134,7 +139,7 @@ export class PaseoBackend implements TerminalBackend {
     "terminal" | "labels" | "runDir" | "runId" | "cwd" | "terminalName">) {
     const { terminal, labels, runDir, runId, cwd, terminalName } = record;
     const { agent, workspace, server } = this.context;
-    if (!labels || !runDir || labels.paseoServer !== server || labels.paseoWorkspace !== workspace || labels.paseoAgent !== agent ||
+    if (this.context.pending || !labels || !runDir || labels.paseoServer !== server || labels.paseoWorkspace !== workspace || labels.paseoAgent !== agent ||
         !labels.paseoTerminal || !uuid.test(labels.paseoTerminal) || terminal !== addressOf(labels.paseoTerminal) ||
         labels["interactive-subagents-parent"] !== this.parentId || labels["interactive-subagents-run"] !== runId) return;
     this.#owned.set(terminal, { dir: runDir, snapshot: {

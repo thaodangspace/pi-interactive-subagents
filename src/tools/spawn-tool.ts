@@ -890,4 +890,27 @@ export function registerSpawnTool(
     },
   };
   pi.registerTool(definition);
+  if (!getSession()?.paseoCards) return;
+  pi.registerTool({
+    ...definition,
+    name: "subagent",
+    label: "Paseo Subagent",
+    promptSnippet: "Prefer subagent for a single task in Paseo; use interactive_subagent for tasks[] and chain[].",
+    promptGuidelines: [],
+    parameters: Type.Object({
+      ...Type.Omit(SpawnParams, ["tasks", "chain"]).properties,
+      agent: Type.String({ minLength: 1 }),
+      task: Type.String({ minLength: 1 }),
+    }, { additionalProperties: false }),
+    async execute(id: string, params: SingleSpawnParams, signal: AbortSignal | undefined,
+      onUpdate: ((update: any) => void) | undefined, ctx: unknown) {
+      const session = getSession();
+      if (!session?.paseoCards || params.tasks || params.chain) {
+        throw new Error("Use interactive_subagent for this request.");
+      }
+      const result = await definition.execute(id, params, signal, onUpdate, ctx);
+      const record = session.registry.get(result.details.childId);
+      return { ...result, details: session.paseoCards.present(result.details, record) };
+    },
+  });
 }

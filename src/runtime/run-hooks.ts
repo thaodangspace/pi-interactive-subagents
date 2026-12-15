@@ -50,7 +50,8 @@ export function defaultMonitorHooks(session: ToolSession, options: MonitorHookOp
       }
       if (notify && session.runtime.config.notify !== "none") {
         try {
-          session.notifier?.enqueue(resultNotification(finalized.record, finalized));
+          const item = resultNotification(finalized.record, finalized);
+          session.notifier?.enqueue(session.paseoCards?.notice(finalized.record, item) ?? item);
         } catch {
           // Notification failures are retried by the queue.
         }

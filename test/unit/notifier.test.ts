@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PaseoCards } from "../../src/ui/paseo-subagent.ts";
 
 import type { FinalizeResult } from "../../src/runtime/finalize.ts";
 import { recordDetails } from "../../src/runtime/finalize.ts";
@@ -83,6 +87,36 @@ function finalizedFor(record: SubagentRecord): FinalizeResult {
     result: { content: [], details: recordDetails(record, { state: "completed", outcome: "stop" }) },
   };
 }
+
+test("Paseo cards settle once, preserve auto-wake and reject foreign transcript paths", t => {
+  const dir = mkdtempSync(join(tmpdir(), "card-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cards = new PaseoCards();
+  const active = record({ state: "working", provider: "paseo", runDir: dir, sessionFile: join(dir, "foreign.jsonl") });
+  writeFileSync(active.sessionFile!, "private");
+  const launch = cards.present(recordDetails(active), active);
+  assert.ok("asyncDir" in launch);
+  assert.equal(launch.asyncDir, dir);
+  assert.deepEqual(launch.results, []);
+  const status = () => JSON.parse(readFileSync(join(dir, "status.json"), "utf8"));
+  assert.equal(status().state, "running");
+  assert.equal(status().steps[0].sessionFile, undefined);
+  const done = record({ ...active, state: "completed" });
+  const item = resultNotification(done, finalizedFor(done));
+  item.content = "report\nSession file: /foreign\nRetention-managed async directory: /other";
+  const { notifier, messages } = recorder();
+  notifier.enqueue(cards.notice(done, item));
+  cards.update(done);
+  assert.equal(status().state, "complete");
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0]?.message.customType, "subagent-notify");
+  assert.deepEqual(messages[0]?.options, { triggerTurn: true });
+  assert.doesNotMatch(messages[0]!.message.content, /^Session file:|^Retention-managed async directory: \/other/m);
+  assert.equal(cards.notice(done, item), item);
+  cards.update(active);
+  assert.equal(status().state, "complete");
+  assert.deepEqual(cards.present(recordDetails(done), done).results, [{ agent: done.agent, success: true }]);
+});
 
 function recorder(overrides: { idle?: boolean; compacting?: boolean } = {}) {
   const messages: Array<{ message: NotificationMessage; options: unknown }> = [];

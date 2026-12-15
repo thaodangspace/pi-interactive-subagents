@@ -26,6 +26,7 @@ const SUMMARY_MAX_BYTES = 4 * 1024;
 export type NotificationType = "result" | "blocked";
 
 export interface NotificationItem {
+  customType?: "subagent-notify";
   type: NotificationType;
   childId: string;
   turn: number;
@@ -236,7 +237,7 @@ export class Notifier {
   #send(item: NotificationItem, idle: boolean): void {
     this.#sendMessage(
       {
-        customType: ASYNC_MESSAGE_TYPE,
+        customType: item.customType ?? ASYNC_MESSAGE_TYPE,
         content: item.content,
         display: true,
         details: item.details,

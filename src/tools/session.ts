@@ -17,6 +17,7 @@ import type { ResultSummarizer } from "../runtime/summarizer.ts";
 
 export interface ToolSession {
   runtime: ExtensionRuntime;
+  paseoCards?: import("../ui/paseo-subagent.ts").PaseoCards;
   registry: Registry;
   scheduler: Scheduler;
   /** Background monitors; absent in minimal test sessions. */
