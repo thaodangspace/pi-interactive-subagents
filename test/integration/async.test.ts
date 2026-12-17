@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { PaseoCards } from "../../src/ui/paseo-subagent.ts";
 import { MonitorManager } from "../../src/runtime/async-monitor.ts";
 import { Notifier, type NotificationMessage } from "../../src/runtime/notifier.ts";
 import { InteractiveSubagentsWidget } from "../../src/ui/widget.ts";
@@ -38,7 +39,7 @@ interface Harness {
 
 async function createHarness(
   mode: string,
-  options: { config?: Record<string, unknown>; hasUI?: boolean; confirm?: (title: string, message: string) => Promise<boolean> } = {},
+  options: { cards?: boolean; config?: Record<string, unknown>; hasUI?: boolean; confirm?: (title: string, message: string) => Promise<boolean> } = {},
 ): Promise<Harness> {
   const isolated = await startIsolatedHc();
   const agentDir = path.join(isolated.root, "agent");
@@ -80,11 +81,15 @@ async function createHarness(
     isIdle: () => idle,
   };
 
+  if (options.cards) {
+    session.paseoCards = new PaseoCards();
+    session.onRecordChange = record => { if (record) session.paseoCards?.update(record); };
+  }
   let definition: any;
   let controlDefinition: any;
   const pi = {
     registerTool(value: any) {
-      if (value.name === "interactive_subagent") definition = value;
+      if (value.name === (options.cards ? "subagent" : "interactive_subagent")) definition = value;
       else controlDefinition = value;
     },
     sendMessage: (message: NotificationMessage, sendOptions?: object) => messages.push({ message, ...(sendOptions ? { options: sendOptions as Sent["options"] } : {}) }),
@@ -131,6 +136,25 @@ async function createHarness(
     },
   };
 }
+
+test("hc publishes the background transcript to Paseo before settlement and on replay", { skip: !available }, async () => {
+  const harness = await createHarness("live-transcript", { cards: true });
+  try {
+    const { details } = await harness.execute({ agent: "reviewer", task: "Check transcript.", background: true });
+    const status = async () => JSON.parse(await readFile(path.join(details.asyncDir, "status.json"), "utf8"));
+    const file = await harness.waitFor(() => harness.session.registry.get(details.childId)?.sessionFile || false);
+    const live = await status();
+    assert.equal(live.state, "running");
+    assert.equal(live.steps[0].sessionFile, file);
+    assert.equal(path.dirname(file), path.join(details.asyncDir, "sessions"));
+    const sent = await harness.waitFor(() => harness.messages[0]);
+    assert.equal(sent.message.customType, "subagent-notify");
+    assert.ok(sent.message.content.includes(`Session file: ${file}`));
+    assert.equal((await status()).state, "complete");
+  } finally {
+    await harness.cleanup();
+  }
+});
 
 test("background spawn returns immediately and delivers exactly one custom message", { skip: !available }, async () => {
   const harness = await createHarness("success");

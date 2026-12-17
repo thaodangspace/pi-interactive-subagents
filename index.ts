@@ -319,7 +319,9 @@ export default function interactiveSubagentsExtension(pi: ExtensionAPI): void {
       widget.start();
     }
     restorePlan(ctx);
-    if (runtime.backend.id === "paseo" && runtime.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI === "1" &&
+    const backendId = runtime.backend.id ?? "herdr-core";
+    const paseoParent = backendId === "paseo" || (backendId === "herdr-core" && runtime.env.PASEO_AGENT_ID?.trim());
+    if (paseoParent && runtime.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI === "1" &&
         (paseoAliasRegistered || (!toolsRegistered && !pi.getAllTools().some(tool => tool.name === "subagent")))) {
       session.paseoCards = new PaseoCards();
     }

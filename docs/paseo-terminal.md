@@ -35,9 +35,12 @@ covered by the live transport test.
 
 ## Native cards (opt-in, Paseo 0.21.3)
 
-Set PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1 on the parent. The single-task
+Set PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1 on the parent. With hc selected,
+PASEO_AGENT_ID must also be present. The child stays in hc; the local Paseo
+daemon needs access to the same run directory. Use hc attach for takeover.
+The single-task
 `subagent` alias uses the same executor and policies. If another tool already
-owns that name, use the original tools without cards. During session startup
+owns that name, use the original tools without cards. For the Paseo Terminal backend, during session startup
 the local daemon may not list the new parent yet. Tool discovery can proceed
 in that case, but restore is disabled and launch must verify the parent first.
 

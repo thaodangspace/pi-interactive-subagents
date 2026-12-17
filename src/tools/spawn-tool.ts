@@ -484,6 +484,17 @@ export function registerSpawnTool(
         };
 
         if (background) {
+          // The monitor normally waits until settlement to parse the session.
+          // Publish the path as soon as Pi creates it, even without a state change.
+          if (session.paseoCards) {
+            void locatePromise.then(file => {
+              const current = session.registry.get(record.childId);
+              if (!file || locateSignal.aborted || current?.runId !== record.runId || current.sessionFile) return;
+              const updated = session.registry.update(record.childId, { sessionFile: file });
+              session.paseoCards?.update(updated);
+              void runtime.backend.label(record.terminal, { "interactive-subagent-session": file }).catch(() => {});
+            });
+          }
           const releaseSlot = release;
           release = null;
           const slot = releaseSlot;

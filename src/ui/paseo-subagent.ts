@@ -1,6 +1,7 @@
 import { lstatSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { selectedLocalBackend } from "../intertool/provider-id.ts";
 import type { SubagentRecord } from "../runtime/types.ts";
 import type { NotificationItem } from "../runtime/notifier.ts";
 import type { SubagentResultDetails } from "../runtime/result-format.ts";
@@ -33,7 +34,8 @@ export class PaseoCards {
   present(details: SubagentResultDetails, record?: SubagentRecord) {
     const agent = record?.agent || details.agent || "Subagent";
     const base = { ...details, mode: "single" };
-    if (record?.provider === "paseo" && record.runDir && !/[\r\n]/.test(record.runDir) &&
+    if (record && (record.provider === "paseo" || selectedLocalBackend({ id: "herdr-core" }, record)) &&
+        record.runDir && !/[\r\n]/.test(record.runDir) &&
         status(record) === "running" && this.#publish(record, record.runDir)) {
       this.#pending.set(record.childId, record.runId);
       return { ...base, asyncId: record.runId, asyncDir: record.runDir, results: [] };

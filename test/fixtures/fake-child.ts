@@ -13,6 +13,7 @@ import { startChildPipeServer, type ChildPipeServer } from "../../src/child/pipe
 
 type Mode =
   | "success"
+  | "live-transcript"
   | "error"
   | "blocked"
   | "blocked-success"
@@ -58,6 +59,7 @@ function mode(): Mode {
   switch (value) {
     case "error":
     case "blocked":
+    case "live-transcript":
     case "blocked-success":
     case "startup-idle":
     case "empty":
@@ -527,7 +529,7 @@ switch (selectedMode) {
         stopReason: "stop",
         text: "Fake child result: task complete.",
       });
-      setTimeout(() => emitStatus("done", args.name || "fake child"), 100);
+      setTimeout(() => emitStatus("done", args.name || "fake child"), selectedMode === "live-transcript" ? 1500 : 100);
     }, 100);
     finishAndStayAlive();
     break;

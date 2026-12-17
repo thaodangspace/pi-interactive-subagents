@@ -70,10 +70,17 @@ test("createRuntime selects setup mode outside hc", async () => {
   }
 });
 
-test("inside hc, session_start registers the existing tools; shutdown clears them", { skip: !available }, async () => {
+for (const cards of [false, true]) {
+  test(`inside hc, session_start registers tools with Paseo cards=${cards}`, { skip: !available },
+    () => checkHcStartup(cards));
+}
+
+async function checkHcStartup(cards: boolean) {
   const isolated = await startIsolatedHc();
   const agentDir = await mkdtemp(path.join("/tmp", "hcr-"));
   const saved = {
+    paseo: process.env.PASEO_AGENT_ID,
+    cards: process.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI,
     terminalId: process.env.HC_TERMINAL_ID,
     socket: process.env.HC_TERMINAL_SOCKET,
     agentDir: process.env.PI_CODING_AGENT_DIR,
@@ -85,6 +92,8 @@ test("inside hc, session_start registers the existing tools; shutdown clears the
     process.env.PI_CODING_AGENT_DIR = agentDir;
     delete process.env.PI_INTERACTIVE_SUBAGENT;
 
+    process.env.PASEO_AGENT_ID = "test-parent";
+    process.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI = cards ? "1" : "0";
     const handlers = new Map<string, (...args: any[]) => any>();
     const tools: string[] = [];
     const pi = {
@@ -92,6 +101,7 @@ test("inside hc, session_start registers the existing tools; shutdown clears the
         handlers.set(name, handler);
         return () => {};
       },
+      getAllTools: () => [],
       registerTool(definition: { name: string }) {
         tools.push(definition.name);
       },
@@ -111,11 +121,13 @@ test("inside hc, session_start registers the existing tools; shutdown clears the
       sessionManager: { getSessionId: () => "it-wiring-session", getBranch: () => [] },
     };
     await handlers.get("session_start")?.({ type: "session_start" }, ctx);
-    assert.deepEqual(tools.sort(), ["interactive_subagent", "interactive_subagent_control", "planing"]);
+    assert.deepEqual(tools.sort(), ["interactive_subagent", "interactive_subagent_control", "planing", ...(cards ? ["subagent"] : [])]);
     assert.deepEqual(notifications, []);
     await handlers.get("session_shutdown")?.({ type: "session_shutdown" }, ctx);
   } finally {
     for (const [key, value] of [
+      ["PASEO_AGENT_ID", saved.paseo],
+      ["PI_INTERACTIVE_SUBAGENTS_PASEO_UI", saved.cards],
       ["HC_TERMINAL_ID", saved.terminalId],
       ["HC_TERMINAL_SOCKET", saved.socket],
       ["PI_CODING_AGENT_DIR", saved.agentDir],
@@ -127,7 +139,7 @@ test("inside hc, session_start registers the existing tools; shutdown clears the
     await rm(agentDir, { recursive: true, force: true });
     await isolated.cleanup();
   }
-});
+}
 
 test("session_start publishes the service and session_shutdown removes it", { skip: !available }, async () => {
   const isolated = await startIsolatedHc();

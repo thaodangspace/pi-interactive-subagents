@@ -40,7 +40,8 @@ Paseo requires a local Pi workspace agent and Node with process.execve. Failed
 Paseo validation disables spawning rather than redirecting tasks. Open the named
 workspace terminal for takeover. See [Paseo Terminal](docs/paseo-terminal.md).
 
-For native Paseo cards, start the parent with `PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1`
+For native Paseo cards with either hc or Paseo Terminal, start the Pi parent
+in Paseo with `PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1`
 (e.g. `paseo run --provider pi --env PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1 "…"`).
 This adds the single-task `subagent` tool if the name is free. Use
 `interactive_subagent` for batches/chains and `interactive_subagent_control` for
