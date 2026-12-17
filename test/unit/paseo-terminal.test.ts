@@ -18,16 +18,38 @@ test('Paseo selection fails closed on invalid context and never overrides child 
   }
 });
 
+test('auto falls back to Paseo Terminal after hc and Rex are unavailable', {
+  skip: typeof process.execve !== 'function' || process.platform === 'win32',
+}, async () => {
+  const agent = randomUUID();
+  const env = { PATH: process.env.PATH, REX_BLOCK: 'block:' + randomUUID(), PASEO_AGENT_ID: agent,
+    PASEO_WORKSPACE_ID: 'wks_test', PASEO_HOME: '/tmp' };
+  const order: string[] = [];
+  const selected = await selectBackend(cloneDefaultConfig(), env, 'parent', [],
+    async () => { order.push('rex'); throw new Error('offline'); },
+    async ([cmd]) => {
+      order.push('paseo');
+      if (cmd === '--version') return PASEO_VERSION;
+      if (cmd === 'status') return JSON.stringify({ home: '/tmp', localDaemon: 'running',
+        connectedDaemon: 'reachable', daemonVersion: PASEO_VERSION, serverId: 'srv_test' });
+      return JSON.stringify([{ id: agent, workspaceId: env.PASEO_WORKSPACE_ID, provider: 'pi' }]);
+    });
+  assert.equal(order[0], 'rex');
+  assert.ok(selected.backend instanceof PaseoBackend);
+  assert.equal(selected.prerequisites.available, true);
+});
+
 test('Paseo startup can precede listing but launch still requires a verified parent', {
   skip: typeof process.execve !== 'function' || process.platform === 'win32',
 }, async () => {
   const agent = randomUUID();
   const env = { PASEO_AGENT_ID: agent, PASEO_WORKSPACE_ID: 'wks_test', PASEO_HOME: '/tmp' };
+  let cli = PASEO_VERSION, daemon = PASEO_VERSION;
   let rows: unknown[] = [];
   const run = async ([cmd]: string[]) => {
-    if (cmd === '--version') return PASEO_VERSION;
+    if (cmd === '--version') return cli;
     if (cmd === 'status') return JSON.stringify({ home: '/tmp', localDaemon: 'running',
-      connectedDaemon: 'reachable', daemonVersion: PASEO_VERSION, serverId: 'srv_test' });
+      connectedDaemon: 'reachable', daemonVersion: daemon, serverId: 'srv_test' });
     assert.equal(cmd, 'ls');
     return JSON.stringify(rows);
   };
@@ -38,6 +60,16 @@ test('Paseo startup can precede listing but launch still requires a verified par
   await assert.rejects(probePaseo(run, env, true), /cannot verify parent/);
   rows = [{ id: agent, workspaceId: env.PASEO_WORKSPACE_ID, provider: 'pi' }];
   assert.equal((await probePaseo(run, env)).agent, agent);
+  for (const version of ['0.21.4', '0.21.10']) {
+    cli = daemon = version;
+    assert.equal((await probePaseo(run, env)).version, version);
+  }
+  cli = '0.21.4';
+  await assert.rejects(probePaseo(run, env, true), /CLI 0.21.4, daemon 0.21.10/);
+  for (const version of ['0.21.2', '0.22.0', '0.21.4-beta']) {
+    cli = daemon = version;
+    await assert.rejects(probePaseo(run, env, true), /requires matching/);
+  }
 });
 
 test('Paseo never controls foreign terminals or treats CLI failure as absence', async () => {

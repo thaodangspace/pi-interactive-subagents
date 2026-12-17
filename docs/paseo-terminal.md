@@ -1,8 +1,9 @@
 # Paseo Terminal backend
 
 Use `PI_INTERACTIVE_SUBAGENTS_BACKEND=paseo` or start Pi as a local Paseo agent
-in auto mode without REX_BLOCK. This opens workspace terminals, not native agents.
-Requires CLI and daemon 0.21.3, a POSIX shell supporting exec, and Node with
+in auto mode when neither hc nor Rex is available. A ready hc takes priority
+even inside Paseo. This backend opens workspace terminals, not native agents.
+Requires matching CLI and daemon 0.21.x (>= 0.21.3), a POSIX shell supporting exec, and Node with
 process.execve installed under shell-safe paths. Use Pi profile authentication:
 arbitrary parent environment variables (including API keys) are not forwarded.
 After an ambiguous launch inspect the workspace before retrying.

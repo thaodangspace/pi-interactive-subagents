@@ -10,13 +10,13 @@ V1 supports local Rex tabs only. No splits, remote execution, layout settings, n
 
 ## Selection and readiness
 
-Add `backend: "auto" | "rex" | "herdr-core"` (default `auto`) to extension settings using existing configuration precedence and validation. Resolve once at parent session start, not per child. All single, batch, chain, sync and background launches share this selection.
+Add `backend: "auto" | "rex" | "paseo" | "herdr-core"` (default `auto`) to extension settings using existing configuration precedence and validation. Resolve once at parent session start, not per child. All single, batch, chain, sync and background launches share this selection.
 
 | Setting | Condition | Behavior |
 | --- | --- | --- |
-| auto | No `REX_BLOCK` | Use existing hc readiness checks; do not invoke Rex. |
-| auto | Valid parent block and supported Rex CLI/server | Use Rex even when hc is present. |
-| auto | Rex context supplied but validation fails | Warn once with a safe reason; try hc before any launch. |
+| auto | Supported hc is reachable | Use hc without probing Rex or Paseo. |
+| auto | hc unavailable, valid Rex parent block and supported CLI/server | Use Rex. |
+| auto | hc unavailable, Rex absent or invalid | Try Paseo Terminal only in a Paseo agent context. |
 | rex | Rex context absent, stale or unsupported | Disable delegation with actionable diagnostic; never fallback. |
 | herdr-core | Any | Use hc only; never probe Rex. |
 

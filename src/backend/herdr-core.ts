@@ -1,3 +1,5 @@
+import { lstatSync } from "node:fs";
+import path from "node:path";
 import { CHILD_MARKER_ENV, LEGACY_CHILD_MARKER_ENV } from "../config/env.ts";
 import { createCoreClient, type CoreClient } from "../core/core-client.ts";
 import { InteractiveSubagentError, toInteractiveSubagentError } from "../core/error.ts";
@@ -66,13 +68,33 @@ export class HerdrCoreBackend implements TerminalBackend {
   remove(terminal: string) { return this.#core.remove(terminal); }
 }
 
+/** Discover one existing local hc session. Do not start a daemon or scan sessions. */
+function defaultCoreSocket(env: NodeJS.ProcessEnv): string | null {
+  if (!process.getuid || env.HC_TERMINAL_ID || (env[CHILD_MARKER_ENV] ?? env[LEGACY_CHILD_MARKER_ENV]) === "1") return null;
+  const state = env.XDG_RUNTIME_DIR || env.XDG_STATE_HOME || (env.HOME && path.join(env.HOME, ".local", "state"));
+  const session = env.HC_SESSION || "default";
+  if (!state || !path.isAbsolute(state) || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(session)) return null;
+  const dir = path.join(state, "herdr-core", env.XDG_RUNTIME_DIR ? "" : session);
+  const file = path.join(dir, `${session}.sock`);
+  const uid = process.getuid();
+  try {
+    const parent = lstatSync(dir);
+    if (!parent.isDirectory() || parent.uid !== uid || (parent.mode & 0o022) !== 0) return null;
+    const socket = lstatSync(file);
+    return socket.isSocket() && socket.uid === uid ? file : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function prepareHerdrCore(options: {
   env: NodeJS.ProcessEnv;
   socketPath: string | null;
   parentTerminal: string | null;
   parentSessionId: string;
 }) {
-  const core = createCoreClient(options.env, options.socketPath);
+  const socket = options.env.HC_TERMINAL_SOCKET || options.socketPath || defaultCoreSocket(options.env);
+  const core = createCoreClient(options.env, socket);
   const prerequisites = await detectPrerequisites({ ...options, core });
   return { backend: new HerdrCoreBackend(core), prerequisites };
 }

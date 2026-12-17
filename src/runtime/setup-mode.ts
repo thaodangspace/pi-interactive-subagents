@@ -8,7 +8,7 @@ import { COMMAND_NAME } from "../ui/command-name.ts";
 export function setupMessage(prerequisites: PrerequisitesResult): string {
   if (prerequisites.reason === "rex_unavailable" || prerequisites.reason === "paseo_unavailable") return prerequisites.message;
   const lines: string[] = [];
-  lines.push("Without Rex or a configured socket, interactive-subagents requires pi to run inside a herdr-core terminal.");
+  lines.push("A running herdr-core is preferred. Auto mode can also use Rex or Paseo Terminal.");
   lines.push("");
   lines.push("Start it with: hc run --bg --name pi pi");
   lines.push("Or open pi inside the Herdr app.");
@@ -43,8 +43,11 @@ export function setupMessage(prerequisites: PrerequisitesResult): string {
 }
 
 export function setupNotification(prerequisites: PrerequisitesResult): string {
+  if (prerequisites.reason === "paseo_unavailable") {
+    return `interactive-subagents: subagent tools disabled: ${prerequisites.message}. Run /${COMMAND_NAME} for details.`;
+  }
   if (prerequisites.reason === "missing_env") {
-    return `interactive-subagents: pi is not running inside a herdr-core terminal and Rex is unavailable; subagent tools are disabled. Run /${COMMAND_NAME} for setup.`;
+    return `interactive-subagents: no reachable herdr-core socket or fallback backend; subagent tools are disabled. Run /${COMMAND_NAME} for setup.`;
   }
   return `interactive-subagents: subagent tools are disabled (${prerequisites.reason}). Run /${COMMAND_NAME} for details.`;
 }

@@ -42,22 +42,26 @@ export async function probePaseo(run: PaseoCommand, env: NodeJS.ProcessEnv, star
   const [status, agents, version] = await Promise.all([
     json(run, "status"), json(run, "ls", "--global", "--background"), run(["--version"]),
   ]);
+  const cliVersion = version.trim();
+  if (!/^0\.21\.(?:[3-9]|[1-9]\d+)$/.test(cliVersion) || status?.daemonVersion !== cliVersion) {
+    return fail(`requires matching CLI and daemon 0.21.x >= ${PASEO_VERSION} (CLI ${cliVersion}, daemon ${status?.daemonVersion ?? "unknown"}); reload Pi after updating`);
+  }
   if (status?.home !== home || status.localDaemon !== "running" || status.connectedDaemon !== "reachable" ||
-      status.daemonVersion !== PASEO_VERSION || version.trim() !== PASEO_VERSION || !/^srv_[\w-]+$/.test(status.serverId)) {
-    return fail(`requires local CLI and daemon ${PASEO_VERSION}`);
+      !/^srv_[\w-]+$/.test(status.serverId)) {
+    return fail(`requires a reachable local daemon in the configured Paseo home`);
   }
   // Paseo publishes new agents only after Pi finishes session_start. Permit
   // discovery only; launch always repeats the strict probe before creation.
   const matches = Array.isArray(agents) ? agents.filter(a => a?.id === agent) : [];
   if (startup && Array.isArray(agents) && matches.length === 0) {
-    return { agent, workspace, server: String(status.serverId), pending: true };
+    return { agent, workspace, server: String(status.serverId), version: cliVersion, pending: true };
   }
   if (matches.length !== 1 || matches[0].workspaceId !== workspace || !/^pi(?:\/|$)/.test(matches[0].provider) || matches[0].archivedAt) {
     return fail("cannot verify parent Pi agent and workspace");
   }
-  return { agent, workspace, server: String(status.serverId) };
+  return { agent, workspace, server: String(status.serverId), version: cliVersion };
 }
-type Context = Awaited<ReturnType<typeof probePaseo>>;
+type Context = Omit<Awaited<ReturnType<typeof probePaseo>>, "version">;
 type Owned = { snapshot: TerminalSnapshot; dir: string };
 const addressOf = (id: string) => `paseo:${id}`;
 async function waitFile(file: string, signal?: AbortSignal) {

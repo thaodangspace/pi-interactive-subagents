@@ -95,45 +95,67 @@ export function modelRef(model: { provider?: unknown; id?: unknown } | null | un
   return provider.length > 0 ? `${provider}/${id}` : id;
 }
 
-export async function selectBackend(config: InteractiveSubagentsConfig, env: NodeJS.ProcessEnv, parentSessionId: string, warnings: ConfigWarning[], run = rexCommand(env)) {
+async function preparePaseo(env: NodeJS.ProcessEnv, parentSessionId: string, cli: ReturnType<typeof paseoCommand>) {
+  const pi = resolvePiInvocation({ env });
+  try {
+    const context = await probePaseo(cli, env, true);
+    const prerequisites: PrerequisitesResult = {
+      available: pi.ok, reason: pi.ok ? "ok" : "missing_pi", message: pi.ok ? "Paseo ready" : "Cannot resolve pi",
+      pi, parentSessionId, parentTerminalId: context.agent, coreVersion: context.version, minimumVersion: PASEO_VERSION, missingEnv: [],
+    };
+    return { backend: new PaseoBackend(cli, context, parentSessionId, env), prerequisites };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Paseo validation failed";
+    const prerequisites: PrerequisitesResult = { available: false, reason: "paseo_unavailable", message,
+      pi, parentSessionId, parentTerminalId: null, coreVersion: null, minimumVersion: PASEO_VERSION, missingEnv: [] };
+    return { backend: new PaseoBackend(cli, { agent: "", workspace: "", server: "" }, parentSessionId, env), prerequisites };
+  }
+}
+
+async function prepareRex(env: NodeJS.ProcessEnv, parentSessionId: string, run: ReturnType<typeof rexCommand>) {
+  const pi = resolvePiInvocation({ env });
+  try {
+    const context = await probeRex(run, env.REX_BLOCK);
+    const prerequisites: PrerequisitesResult = {
+      available: pi.ok, reason: pi.ok ? "ok" : "missing_pi", message: pi.ok ? "Rex ready" : "Cannot resolve pi",
+      pi, parentSessionId, parentTerminalId: context.block, coreVersion: "1.0.1", minimumVersion: "1.0.1", missingEnv: [],
+    };
+    return { backend: new RexBackend(run, context, parentSessionId), prerequisites };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Rex validation failed";
+    const prerequisites: PrerequisitesResult = { available: false, reason: "rex_unavailable", message,
+      pi, parentSessionId, parentTerminalId: null, coreVersion: null, minimumVersion: "1.0.1", missingEnv: [] };
+    return { backend: new RexBackend(run, { block: "", session: "", instance: "" }, parentSessionId), prerequisites };
+  }
+}
+
+export async function selectBackend(
+  config: InteractiveSubagentsConfig, env: NodeJS.ProcessEnv, parentSessionId: string, warnings: ConfigWarning[],
+  run = rexCommand(env), paseo = paseoCommand(env),
+) {
   const child = (env.PI_INTERACTIVE_SUBAGENT ?? env.PI_HC_SUBAGENT) === "1";
-  if (!child && (config.backend === "paseo" || (config.backend === "auto" && env.PASEO_AGENT_ID && !env.REX_BLOCK))) {
-    const cli = paseoCommand(env);
-    const pi = resolvePiInvocation({ env });
-    try {
-      const context = await probePaseo(cli, env, true);
-      const prerequisites: PrerequisitesResult = {
-        available: pi.ok, reason: pi.ok ? "ok" : "missing_pi", message: pi.ok ? "Paseo ready" : "Cannot resolve pi",
-        pi, parentSessionId, parentTerminalId: context.agent, coreVersion: PASEO_VERSION, minimumVersion: PASEO_VERSION, missingEnv: [],
-      };
-      return { backend: new PaseoBackend(cli, context, parentSessionId, env), prerequisites };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Paseo validation failed";
-      const prerequisites: PrerequisitesResult = { available: false, reason: "paseo_unavailable", message,
-        pi, parentSessionId, parentTerminalId: null, coreVersion: null, minimumVersion: PASEO_VERSION, missingEnv: [] };
-      return { backend: new PaseoBackend(cli, { agent: "", workspace: "", server: "" }, parentSessionId, env), prerequisites };
+  if (!child && config.backend === "rex") return prepareRex(env, parentSessionId, run);
+  if (!child && config.backend === "paseo") return preparePaseo(env, parentSessionId, paseo);
+
+  // Select once at startup. Never redirect an in-flight launch to another backend.
+  const hc = await prepareHerdrCore({ env, ...config.herdrCore, parentSessionId });
+  if (config.backend !== "auto" || child || hc.prerequisites.available || hc.prerequisites.reason === "missing_pi") return hc;
+  if (env.REX_BLOCK) {
+    const rex = await prepareRex(env, parentSessionId, run);
+    if (rex.prerequisites.available) {
+      warnings.push({ source: "env", field: "backend", message: `hc: ${hc.prerequisites.reason}; using Rex` });
+      return rex;
     }
+    warnings.push({ source: "env", field: "backend", message: rex.prerequisites.message });
   }
-  if (!child && (config.backend === "rex" || (config.backend === "auto" && env.REX_BLOCK))) {
-    const pi = resolvePiInvocation({ env });
-    try {
-      const context = await probeRex(run, env.REX_BLOCK);
-      const prerequisites: PrerequisitesResult = {
-        available: pi.ok, reason: pi.ok ? "ok" : "missing_pi", message: pi.ok ? "Rex ready" : "Cannot resolve pi",
-        pi, parentSessionId, parentTerminalId: context.block, coreVersion: "1.0.1", minimumVersion: "1.0.1", missingEnv: [],
-      };
-      return { backend: new RexBackend(run, context, parentSessionId), prerequisites };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Rex validation failed";
-      if (config.backend === "rex") {
-        const prerequisites: PrerequisitesResult = { available: false, reason: "rex_unavailable", message,
-          pi, parentSessionId, parentTerminalId: null, coreVersion: null, minimumVersion: "1.0.1", missingEnv: [] };
-        return { backend: new RexBackend(run, { block: "", session: "", instance: "" }, parentSessionId), prerequisites };
-      }
-      warnings.push({ source: "env", field: "backend", message: message + "; trying herdr-core" });
+  if (env.PASEO_AGENT_ID) {
+    const selected = await preparePaseo(env, parentSessionId, paseo);
+    if (selected.prerequisites.available) {
+      warnings.push({ source: "env", field: "backend", message: `hc: ${hc.prerequisites.reason}; using Paseo Terminal` });
     }
+    return selected;
   }
-  return prepareHerdrCore({ env, ...config.herdrCore, parentSessionId });
+  return hc;
 }
 
 export async function createRuntime(options: CreateRuntimeOptions): Promise<ExtensionRuntime> {

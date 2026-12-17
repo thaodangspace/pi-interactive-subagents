@@ -23,17 +23,18 @@ module map and invariants.
 
 - Node.js >= 22
 - pi >= 1.5.0
-- Local Paseo CLI and daemon 0.21.3, local Rex CLI and server 1.0.1 (API 31), or herdr-core (`hc`) >= 0.1.16, tested against 0.1.21.
+- Matching local Paseo CLI and daemon 0.21.x (>= 0.21.3), local Rex CLI and server 1.0.1 (API 31), or herdr-core (`hc`) >= 0.1.16, tested against 0.1.21.
 - For hc, a reachable core endpoint: run pi **inside** an `hc` terminal (`HC_TERMINAL_ID` and
   `HC_TERMINAL_SOCKET` set), or point it at a core socket from outside
   (`herdrCore.socketPath` / `PI_INTERACTIVE_SUBAGENTS_SOCKET`, absolute)
 
 ## Selecting a terminal backend
 
-Start Pi inside Rex to open one background tab per child without changing focus.
-The default `backend: "auto"` verifies `REX_BLOCK` and the local CLI/server before
-registering tools. Without a Rex pane, a Paseo agent uses Paseo Terminal; otherwise Pi uses hc. If Rex validation fails,
-Pi warns and tries hc **before launch only**. Rex does not require hc.
+The default `backend: "auto"` tries **herdr-core → Rex → Paseo Terminal** at
+session startup, even inside Rex or Paseo. If hc is unavailable, Pi checks Rex
+when `REX_BLOCK` is set, then Paseo Terminal when `PASEO_AGENT_ID` is set.
+Only a validated backend can launch children. Pi never retries a launch on
+another backend. Rex opens one background tab per child without changing focus.
 
 Paseo requires a local Pi workspace agent and Node with process.execve. Failed
 Paseo validation disables spawning rather than redirecting tasks. Open the named
@@ -99,7 +100,9 @@ The extension can manage children from a pi session that was **not** started by 
 as long as it can reach a live core socket. Inside `hc`, the `HC_TERMINAL_*` variables
 always win; the configured values below only apply outside.
 
-Set either the env vars or the matching config keys (global or trusted project):
+Without an explicit socket, Pi checks the current user's existing hc session
+socket. It does not start a daemon or scan other sessions. To override discovery,
+set an environment variable or a config key (global or trusted project):
 
 ```jsonc
 {
@@ -112,14 +115,15 @@ Set either the env vars or the matching config keys (global or trusted project):
 }
 ```
 
-The default socket lives at `$XDG_STATE_HOME/herdr-core/<HC_SESSION>/<HC_SESSION>.sock`
+With `XDG_RUNTIME_DIR`, the socket is `$XDG_RUNTIME_DIR/herdr-core/<HC_SESSION>.sock`.
+Otherwise it lives at `$XDG_STATE_HOME/herdr-core/<HC_SESSION>/<HC_SESSION>.sock`
 (`~/.local/state/herdr-core/default/default.sock` on a default macOS install). `hc ls`
 shows live terminal ids; `hc run --bg --name pi-host -- sh -c 'while :; do sleep 3600; done'`
 creates a dedicated anchor if you want die-with-parent semantics.
 
 | Env | Config | Effect |
 |---|---|---|
-| `PI_INTERACTIVE_SUBAGENTS_SOCKET` | `herdrCore.socketPath` | core endpoint; required outside hc |
+| `PI_INTERACTIVE_SUBAGENTS_SOCKET` | `herdrCore.socketPath` | core endpoint; overrides default socket discovery |
 | `PI_INTERACTIVE_SUBAGENTS_PARENT_TERMINAL` | `herdrCore.parentTerminal` | anchor terminal; omit for parentless children |
 
 Semantics:

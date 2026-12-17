@@ -5,6 +5,7 @@ import { attachCommand } from "../../src/backend/attach.ts";
 import { probeRex, RexBackend, type RexCommand } from "../../src/backend/rex.ts";
 import { cloneDefaultConfig, envOverrides, validateConfig, type ConfigWarning } from "../../src/config/schema.ts";
 import { selectedLocalBackend } from "../../src/intertool/provider-id.ts";
+import { FakeHcServer } from "../fixtures/fake-hc-server.ts";
 import { selectBackend } from "../../src/runtime/runtime.ts";
 
 const block = `block:${randomUUID()}`;
@@ -18,7 +19,30 @@ const launch = { parent: block, name: "agent", cwd: "/tmp", argv: ["pi", "@/tmp/
   labels: { "interactive-subagents-parent": "p", "interactive-subagents-run": "r" },
   env: { PI_INTERACTIVE_SUBAGENT_RUN_DIR: "/tmp/r", SECRET_TOKEN: "not-for-rex", REX_BLOCK: block } };
 
-test("auto prefers validated Rex even with hc configured; hc-only and child mode never probe", async () => {
+test("auto selects reachable hc before Rex and Paseo, but pinned backends skip hc", async t => {
+  const server = new FakeHcServer(() => ({ result: { version: "0.1.23", pid: 1, uptime_ms: 1, live: 0, finished: 0 } }));
+  await server.start();
+  t.after(() => server.stop());
+  const config = cloneDefaultConfig();
+  config.herdrCore.socketPath = server.socketPath;
+  const both = { ...env, PASEO_AGENT_ID: "invalid" };
+  let calls = 0;
+  const unexpected = async () => { calls++; return ""; };
+  const selected = await selectBackend(config, both, "p", [], unexpected, unexpected);
+  assert.equal(selected.backend.socketPath, server.socketPath);
+  assert.equal(selected.prerequisites.available, true);
+  assert.equal(calls, 0);
+  const pinned = await selectBackend({ ...config, backend: "rex" }, both, "p", [], run);
+  assert.ok(pinned.backend instanceof RexBackend);
+  const pinnedPaseo = await selectBackend({ ...config, backend: "paseo" }, both, "p", [], run);
+  assert.equal(pinnedPaseo.prerequisites.reason, "paseo_unavailable");
+  assert.equal(server.requests.length, 1);
+  server.setHandler(() => ({ result: { version: "0.1.1" } }));
+  const old = await selectBackend(config, both, "p", [], run);
+  assert.ok(old.backend instanceof RexBackend);
+});
+
+test("auto falls back to Rex for unreachable hc; hc-only and child mode never probe Rex", async () => {
   const config = cloneDefaultConfig();
   const selected = await selectBackend(config, { ...env, HC_TERMINAL_SOCKET: "/not-real" }, "p", [], run);
   assert.ok(selected.backend instanceof RexBackend);

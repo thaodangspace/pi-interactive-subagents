@@ -39,7 +39,7 @@ test("isolated Rex tabs, real child observations, follow-up and block-only clean
   const initial = await inspect();
   const block = initial.windows[0].focused_block_id;
   const env = { ...process.env, REX_BLOCK: block, HC_TERMINAL_SOCKET: "" };
-  const selected = await selectBackend(cloneDefaultConfig(), env, "fixture-parent", []);
+  const selected = await selectBackend({ ...cloneDefaultConfig(), backend: "rex" }, env, "fixture-parent", []);
   assert.ok(selected.backend instanceof RexBackend, selected.prerequisites.message);
   assert.ok(selected.prerequisites.available, selected.prerequisites.message);
   const backend = selected.backend;

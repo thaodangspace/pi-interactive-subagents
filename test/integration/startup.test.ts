@@ -32,6 +32,26 @@ test("createRuntime returns available inside an isolated hc terminal", { skip: !
   }
 });
 
+test("auto discovers the isolated hc socket outside hc even with Rex and Paseo context", { skip: !available }, async () => {
+  const isolated = await startIsolatedHc({ createParent: false });
+  try {
+    const runtime = await createRuntime({
+      cwd: isolated.root, trusted: false, parentSessionId: "hc-auto", agentDir: isolated.root,
+      env: {
+        PATH: process.env.PATH, HC_SESSION: isolated.session, XDG_RUNTIME_DIR: isolated.env.XDG_RUNTIME_DIR,
+        REX_BLOCK: "invalid", PASEO_AGENT_ID: "invalid",
+      },
+    });
+    assert.equal(runtime.mode, "ready", runtime.prerequisites.message);
+    assert.equal(runtime.terminalEndpoint, isolated.socketPath);
+    assert.equal(runtime.parentTerminalId, null);
+    assert.equal(runtime.config.cleanup, "keep");
+    assert.deepEqual(runtime.configWarnings, []);
+  } finally {
+    await isolated.cleanup();
+  }
+});
+
 test("createRuntime selects setup mode outside hc", async () => {
   const root = await mkdtemp(path.join("/tmp", "hcr-"));
   try {

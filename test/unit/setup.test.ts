@@ -47,6 +47,8 @@ test("outside hc, session_start registers no tools and shows setup guidance", as
   const savedConfiguredSocket = process.env.PI_INTERACTIVE_SUBAGENTS_SOCKET;
   const savedConfiguredParent = process.env.PI_INTERACTIVE_SUBAGENTS_PARENT_TERMINAL;
   const savedAgentDir = process.env.PI_CODING_AGENT_DIR;
+  const savedState = process.env.XDG_STATE_HOME;
+  const savedRuntime = process.env.XDG_RUNTIME_DIR;
   try {
     const handlers = new Map<string, (...args: any[]) => any>();
     const tools: string[] = [];
@@ -60,6 +62,8 @@ test("outside hc, session_start registers no tools and shows setup guidance", as
     // prereq detection succeed and register tools. Isolate the agent dir so
     // the assertion is about this test's empty environment, not the dev box.
     process.env.PI_CODING_AGENT_DIR = path.join(root, "agent");
+    process.env.XDG_STATE_HOME = root;
+    process.env.XDG_RUNTIME_DIR = root;
 
     const pi = {
       on(name: string, handler: (...args: any[]) => any) {
@@ -83,14 +87,14 @@ test("outside hc, session_start registers no tools and shows setup guidance", as
 
     assert.deepEqual(tools, []);
     assert.equal(ctx.notifications.length, 1);
-    assert.match(ctx.notifications[0]?.message ?? "", /not running inside a herdr-core terminal/);
+    assert.match(ctx.notifications[0]?.message ?? "", /no reachable herdr-core socket/);
     assert.match(ctx.notifications[0]?.message ?? "", /Run \/interactive-subagents for setup/);
 
     const command = commands.get("interactive-subagents");
     assert.ok(command);
     await command.handler("", ctx);
     const guidance = ctx.notifications.at(-1)?.message ?? "";
-    assert.match(guidance, /requires pi to run inside a herdr-core terminal/);
+    assert.match(guidance, /running herdr-core is preferred/);
     assert.match(guidance, /hc run --bg --name pi pi/);
     assert.match(guidance, /PI_INTERACTIVE_SUBAGENTS_SOCKET/);
 
@@ -102,6 +106,8 @@ test("outside hc, session_start registers no tools and shows setup guidance", as
     restoreEnv("PI_INTERACTIVE_SUBAGENTS_SOCKET", savedConfiguredSocket);
     restoreEnv("PI_INTERACTIVE_SUBAGENTS_PARENT_TERMINAL", savedConfiguredParent);
     restoreEnv("PI_CODING_AGENT_DIR", savedAgentDir);
+    restoreEnv("XDG_STATE_HOME", savedState);
+    restoreEnv("XDG_RUNTIME_DIR", savedRuntime);
     await rm(root, { recursive: true, force: true });
   }
 });
