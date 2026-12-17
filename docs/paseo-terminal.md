@@ -33,9 +33,10 @@ The default cleanup is remove; use keep for follow-up. Human takeover is manual
 in Paseo. Focus, concurrent children, restart and model-backed turns are not
 covered by the live transport test.
 
-## Native cards (opt-in, Paseo 0.21.3)
+## Native cards (Paseo 0.21.3+)
 
-Set PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1 on the parent. With hc selected,
+Cards are enabled by default when the parent runs as a Paseo agent; set
+PI_INTERACTIVE_SUBAGENTS_PASEO_UI=0 on the parent to opt out. With hc selected,
 PASEO_AGENT_ID must also be present. The child stays in hc; the local Paseo
 daemon needs access to the same run directory. Use hc attach for takeover.
 The single-task

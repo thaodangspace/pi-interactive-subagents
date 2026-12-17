@@ -172,14 +172,22 @@ export function registerSpawnTool(
   options: SpawnToolOptions = {},
 ): void {
   let definition: any;
+  const paseoCards = Boolean(getSession()?.paseoCards);
   definition = {
     name: SPAWN_TOOL_NAME,
     ...(options.exposure === "model-only" ? { exposure: "model-only" as const } : {}),
     label: "Interactive Subagent",
     description:
       "Delegate a self-contained task to an interactive Pi subagent. Waits for the result, or returns immediately with background: true.",
-    promptSnippet: SPAWN_PROMPT_SNIPPET,
-    promptGuidelines: SPAWN_PROMPT_GUIDELINES,
+    promptSnippet: paseoCards
+      ? "Delegate multiple tasks or a chain; in Paseo use subagent for a single task."
+      : SPAWN_PROMPT_SNIPPET,
+    promptGuidelines: paseoCards
+      ? [
+          ...SPAWN_PROMPT_GUIDELINES,
+          "In Paseo, call `subagent` for a single task; use interactive_subagent only for tasks[] or chain[].",
+        ]
+      : SPAWN_PROMPT_GUIDELINES,
     parameters: SpawnParams,
     renderResult(result: any, { expanded }: { expanded: boolean }, theme: any) {
       return renderSubagentToolResult(result as never, { expanded }, theme);
@@ -907,7 +915,7 @@ export function registerSpawnTool(
     name: "subagent",
     label: "Paseo Subagent",
     promptSnippet: "Prefer subagent for a single task in Paseo; use interactive_subagent for tasks[] and chain[].",
-    promptGuidelines: [],
+    promptGuidelines: ["In Paseo, call `subagent` for a single task so Paseo shows the native card and transcript."],
     parameters: Type.Object({
       ...Type.Omit(SpawnParams, ["tasks", "chain"]).properties,
       agent: Type.String({ minLength: 1 }),

@@ -40,14 +40,15 @@ Paseo requires a local Pi workspace agent and Node with process.execve. Failed
 Paseo validation disables spawning rather than redirecting tasks. Open the named
 workspace terminal for takeover. See [Paseo Terminal](docs/paseo-terminal.md).
 
-For native Paseo cards with either hc or Paseo Terminal, start the Pi parent
-in Paseo with `PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1`
-(e.g. `paseo run --provider pi --env PI_INTERACTIVE_SUBAGENTS_PASEO_UI=1 "…"`).
-This adds the single-task `subagent` tool if the name is free. Use
-`interactive_subagent` for batches/chains and `interactive_subagent_control` for
-follow-ups. The card represents the initial task only. Paseo can display the
-child transcript, not just its summary. Background completion uses the existing
-notification queue; disabling notifications also disables completion replay.
+Native Paseo cards are enabled automatically when the Pi parent runs as a Paseo
+agent. With hc selected, `PASEO_AGENT_ID` must be present. Set
+`PI_INTERACTIVE_SUBAGENTS_PASEO_UI=0` to opt out. This adds the single-task
+`subagent` tool if the name is free; use `subagent` for a single task so Paseo
+shows the native card, `interactive_subagent` for batches/chains and
+`interactive_subagent_control` for follow-ups. The card represents the initial
+task only. Paseo can display the child transcript, not just its summary.
+Background completion uses the existing notification queue; disabling
+notifications also disables completion replay.
 
 Set `"backend": "paseo"`, `"backend": "rex"` or `"backend": "herdr-core"` in `interactive-subagents.json`
 to pin the session (no fallback), or use `PI_INTERACTIVE_SUBAGENTS_BACKEND`.

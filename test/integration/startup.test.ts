@@ -70,12 +70,12 @@ test("createRuntime selects setup mode outside hc", async () => {
   }
 });
 
-for (const cards of [false, true]) {
+for (const cards of ["off", "on", "default"] as const) {
   test(`inside hc, session_start registers tools with Paseo cards=${cards}`, { skip: !available },
     () => checkHcStartup(cards));
 }
 
-async function checkHcStartup(cards: boolean) {
+async function checkHcStartup(cards: "off" | "on" | "default") {
   const isolated = await startIsolatedHc();
   const agentDir = await mkdtemp(path.join("/tmp", "hcr-"));
   const saved = {
@@ -93,7 +93,8 @@ async function checkHcStartup(cards: boolean) {
     delete process.env.PI_INTERACTIVE_SUBAGENT;
 
     process.env.PASEO_AGENT_ID = "test-parent";
-    process.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI = cards ? "1" : "0";
+    if (cards === "default") delete process.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI;
+    else process.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI = cards === "on" ? "1" : "0";
     const handlers = new Map<string, (...args: any[]) => any>();
     const tools: string[] = [];
     const pi = {
@@ -121,7 +122,12 @@ async function checkHcStartup(cards: boolean) {
       sessionManager: { getSessionId: () => "it-wiring-session", getBranch: () => [] },
     };
     await handlers.get("session_start")?.({ type: "session_start" }, ctx);
-    assert.deepEqual(tools.sort(), ["interactive_subagent", "interactive_subagent_control", "planing", ...(cards ? ["subagent"] : [])]);
+    assert.deepEqual(tools.sort(), [
+      "interactive_subagent",
+      "interactive_subagent_control",
+      "planing",
+      ...(cards === "off" ? [] : ["subagent"]),
+    ]);
     assert.deepEqual(notifications, []);
     await handlers.get("session_shutdown")?.({ type: "session_shutdown" }, ctx);
   } finally {

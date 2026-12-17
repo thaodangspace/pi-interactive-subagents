@@ -84,6 +84,22 @@ test("the extension registers exactly the documented tools", () => {
   assert.deepEqual([...definitions.keys()].sort(), ["interactive_subagent", "interactive_subagent_control", "planing"]);
 });
 
+test("Paseo cards register subagent guidance that prefers subagent for a single task", () => {
+  const paseo = new Map<string, ToolDefinition>();
+  const pi = {
+    registerTool(definition: ToolDefinition) {
+      paseo.set(definition.name, definition);
+    },
+  } as never;
+  registerSpawnTool(pi, () => ({ paseoCards: {} }) as never);
+  const spawn = paseo.get("interactive_subagent");
+  const alias = paseo.get("subagent");
+  assert.ok(spawn, "interactive_subagent is registered alongside the alias");
+  assert.ok(alias, "subagent alias is registered when Paseo cards are active");
+  assert.match(spawn.promptGuidelines?.join("\n") ?? "", /call `subagent` for a single task/);
+  assert.match(alias.promptGuidelines?.join("\n") ?? "", /native card and transcript/);
+});
+
 test("subagent tool guidelines point to the registered names, not the legacy names", () => {
   const spawn = definitions.get("interactive_subagent")?.promptGuidelines?.join("\n") ?? "";
   const control = definitions.get("interactive_subagent_control")?.promptGuidelines?.join("\n") ?? "";

@@ -321,7 +321,10 @@ export default function interactiveSubagentsExtension(pi: ExtensionAPI): void {
     restorePlan(ctx);
     const backendId = runtime.backend.id ?? "herdr-core";
     const paseoParent = backendId === "paseo" || (backendId === "herdr-core" && runtime.env.PASEO_AGENT_ID?.trim());
-    if (paseoParent && runtime.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI === "1" &&
+    // Paseo-managed parents get native cards by default; an explicit 0/false opts out.
+    const paseoCardsFlag = runtime.env.PI_INTERACTIVE_SUBAGENTS_PASEO_UI?.trim().toLowerCase();
+    const paseoCardsDisabled = paseoCardsFlag === "0" || paseoCardsFlag === "false";
+    if (paseoParent && !paseoCardsDisabled &&
         (paseoAliasRegistered || (!toolsRegistered && !pi.getAllTools().some(tool => tool.name === "subagent")))) {
       session.paseoCards = new PaseoCards();
     }
